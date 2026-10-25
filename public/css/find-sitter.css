@@ -1,0 +1,189 @@
+/* Styling khusus halaman Find a Pet Sitter. Tambahkan penyesuaian di file ini. */
+/* FIND SITTER PAGE */
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: var(--blue-dark);
+  font-weight: 600;
+  font-size: 13px;
+}
+.page-heading { margin-bottom: 22px; }
+.page-heading .sub:first-child {
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+}
+.page-heading h1 {
+  margin: 5px 0 8px;
+  font-size: 25px;
+  letter-spacing: -0.6px;
+}
+.search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.filter-section {
+  padding: 18px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.filter-section h2 {
+  margin-bottom: 15px;
+  font-size: 16px;
+}
+.service-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 11px;
+  margin-top: 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.service-option:has(input:checked),
+.choice-card:has(input:checked) {
+  background: var(--blue-light);
+  border-color: var(--blue);
+}
+.service-option input,
+.choice-card input {
+  margin-top: 4px;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+.service-copy, .choice-card span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.service-copy strong, .choice-card strong {
+  font-size: 13px;
+}
+.service-copy small, .choice-card small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.field-label {
+  display: block;
+  margin: 14px 0 7px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+.search-form input[type="text"],
+.search-form input[type="date"],
+.search-form input[type="time"],
+.search-form select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.search-form input:focus,
+.search-form select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(91,141,239,.12);
+}
+.location-row {
+  display: flex;
+  gap: 8px;
+}
+.location-row input { flex: 1; }
+.location-btn {
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.helper {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.choice-grid, .time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.choice-card strong { font-size: 12px; }
+.choice-card small { font-size: 10px; }
+.form-error {
+  color: #c0392b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.search-submit { margin-bottom: 24px; }
+.results-section { margin-top: 24px; }
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.results-heading h2 { font-size: 17px; }
+.results-tag {
+  padding: 5px 8px;
+  background: var(--blue-light);
+  color: var(--blue-dark);
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.summary-card, .empty-results {
+  padding: 17px;
+  margin-bottom: 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.summary-card {
+  display: grid;
+  gap: 9px;
+  font-size: 12px;
+}
+.summary-line { display: flex; gap: 7px; }
+.summary-line strong { min-width: 105px; }
+.empty-results { text-align: center; padding: 25px 18px; }
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  background: var(--blue-light);
+  border-radius: 50%;
+  font-size: 26px;
+}
+.empty-results h3 { font-size: 15px; margin-bottom: 7px; }
+.empty-results p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 360px) {
+  .filter-section { padding: 14px; }
+  .location-row { flex-direction: column; }
+  .location-btn { width: 100%; }
+  .choice-grid, .time-grid { gap: 7px; }
+}
