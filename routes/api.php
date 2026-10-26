@@ -2,14 +2,15 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 
-// 1. ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
+// ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [RegisterController::class, 'register']); // <-- TAMBAHKAN INI
 
-
-// 2. ROUTE TERPROTEKSI (Di dalam pagar, WAJIB bawa token)
+// ROUTE TERPROTEKSI (Di dalam pagar, WAJIB bawa token)
 Route::middleware('auth:sanctum')->group(function () {
     
     // Endpoint tes user
