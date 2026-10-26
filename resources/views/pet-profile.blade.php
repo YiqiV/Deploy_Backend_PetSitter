@@ -46,4 +46,11 @@
             </div>
             <a class="btn full" href={{ route('find-sitter') }}>Find a Pet Sitter</a>
     </main>
+        <nav class="bottom-nav">
+            <a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
+            <a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a>
+            <a class="active" href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a>
+            <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
+            <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
+        </nav>
 @endsection
