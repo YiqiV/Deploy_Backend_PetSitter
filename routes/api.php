@@ -3,11 +3,21 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
 
-// Endpoint untuk Login
+// 1. ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
 
-// Endpoint tes (bisa diakses kalau udah login)
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+
+// 2. ROUTE TERPROTEKSI (Di dalam pagar, WAJIB bawa token)
+Route::middleware('auth:sanctum')->group(function () {
+    
+    // Endpoint tes user
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    // Endpoint Dashboard 
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    
+});
