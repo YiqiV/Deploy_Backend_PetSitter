@@ -8,7 +8,7 @@ use App\Http\Controllers\Api\DashboardController;
 
 // ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register', [RegisterController::class, 'register']); // <-- TAMBAHKAN INI
+Route::post('/register', [RegisterController::class, 'register']);
 
 // ROUTE TERPROTEKSI (Di dalam pagar, WAJIB bawa token)
 Route::middleware('auth:sanctum')->group(function () {
