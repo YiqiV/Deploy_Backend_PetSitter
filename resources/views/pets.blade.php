@@ -60,6 +60,13 @@
         </form>
         <p class="pet-storage-note">Your pet list is saved in this browser so it can be selected on the Booking page.</p>
     </main>
+        <nav class="bottom-nav">
+          <a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
+          <a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a>
+          <a class="active" href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a>
+          <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
+          <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
+        </nav>
 @endsection
 
 @push('scripts')
