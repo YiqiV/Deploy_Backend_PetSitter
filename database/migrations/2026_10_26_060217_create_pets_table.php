@@ -9,24 +9,27 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-        public function up(): void
+    public function up(): void
     {
         Schema::create('pets', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('owner_id')->constrained('users')->onDelete('cascade');
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name');
-            $table->string('species'); 
+            $table->string('type');
             $table->string('breed')->nullable();
-            $table->integer('age')->nullable();
-            $table->string('photo_url')->nullable();
-            $table->text('notes')->nullable(); 
+            $table->string('age')->nullable();
+            $table->string('photo')->nullable();
+            $table->string('weight')->nullable();
+            $table->string('personality')->nullable();
+            $table->string('special_needs')->nullable();
+            $table->text('notes')->nullable();
+            $table->text('feeding')->nullable();
+            $table->text('medication')->nullable();
+            $table->text('allergies')->nullable();
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('pets');

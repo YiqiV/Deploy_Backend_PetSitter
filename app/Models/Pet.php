@@ -14,5 +14,11 @@ class Pet extends Model
         'age',
         'photo_url',
         'notes',
+        'weight',
+        'personality',
+        'special_needs',
+        'feeding',
+        'medication',
+        'allergies',
     ];
 }
