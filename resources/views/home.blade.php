@@ -1,15 +1,12 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PetCare | Home</title>
-  <!-- Ubah path CSS ke asset() -->
-  <link rel="stylesheet" href="{{ asset('css/global.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/component.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/home.css') }}">
-</head>
-<body>
+@extends('layouts.app')
+
+@section('title', 'PetCare | Home')
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+@endpush
+
+@section('content')
   <main class="shell">
     <div class="topline">
       <div>
@@ -20,11 +17,11 @@
 
     <section id="activeCareSection" class="hero" hidden>
       <div class="row between"><div><span class="pill">Currently in care</span><h2 id="activePetName" style="margin:12px 0 4px">Your pet</h2><div class="sub" id="activeCareDate"></div></div><span class="avatar" style="display:grid;place-items:center;font-size:28px">🐾</span></div>
-      <a class="btn full" style="margin-top:16px" href="/messages">Message sitter</a>
+      <a class="btn full" style="margin-top:16px" href="{{ route('messages') }}">Message sitter</a>
     </section>
 
     <section id="upcomingSection" hidden>
-      <div class="section-head"><h2>Upcoming Pet</h2><a class="small" style="color:var(--blue)" href="/my-booking#bookings">See all</a></div>
+      <div class="section-head"><h2>Upcoming Pet</h2><a class="small" style="color:var(--blue)" href="{{ route('bookings') }}#bookings">See all</a></div>
       <div id="upcomingBookingCard" class="card booking-card"></div>
     </section>
 
@@ -35,18 +32,20 @@
     <div class="card find-card">
       <h3>Trusted care for your pet</h3>
       <p class="sub">Find a sitter by service, experience, location and schedule.</p>
-      <a class="btn full" href="/my-booking#sitters" style="margin-top:14px">Find a Sitter</a>
+      <a class="btn full" href="{{ route('find-sitter') }}" style="margin-top:14px">Find a Sitter</a>
     </div>
   </main>
 
   <nav class="bottom-nav">
-    <a class="active" href="/home"><span class="navicon">⌂</span>Home</a>
-    <a href="/my-booking"><span class="navicon">▣</span>Booking</a>
-    <a href="/pets"><span class="navicon">🐾</span>My Pets</a>
-    <a href="/messages"><span class="navicon">✉</span>Message</a>
-    <a href="/my-profile"><span class="navicon">♙</span>Profile</a>
+    <a class="active" href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
+    <a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a>
+    <a href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a>
+    <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
+    <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
   </nav>
+@endsection
 
+@push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const token = localStorage.getItem('token');
@@ -56,7 +55,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
     }
 
-    // Tembak API Dashboard
     fetch('/api/dashboard', {
         method: 'GET',
         headers: {
@@ -77,7 +75,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         document.getElementById('greetingText').textContent = 'Good morning, ' + data.user_name + '!';
 
-        // nampilin status "Currently in care" (Active)
         if (data.active_booking) {
             document.getElementById("activeCareSection").hidden = false;
             document.getElementById("activePetName").textContent = data.active_booking.pet;
@@ -85,7 +82,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 data.active_booking.service + ' · ' + data.active_booking.date + ' · ' + data.active_booking.time + '–' + data.active_booking.endTime;
         }
 
-        // nampilin status "Upcoming Pet"
         if (data.upcoming_booking) {
             document.getElementById("upcomingSection").hidden = false;
             const upcomingCard = document.getElementById("upcomingBookingCard");
@@ -97,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <p class="sub">${data.upcoming_booking.service} · ${data.upcoming_booking.date} at ${data.upcoming_booking.time}</p>
                         <p class="sub">Sitter: ${data.upcoming_booking.sitterName}</p>
                     </div>
-                    <a class="btn secondary" href="/my-booking#bookings">View</a>
+                    <a class="btn secondary" href="{{ route('bookings') }}#bookings">View</a>
                 </div>
             `;
         }
@@ -107,5 +103,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-</body>
-</html>
+@endpush
