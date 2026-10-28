@@ -21,4 +21,8 @@ class Pet extends Model
         'medication',
         'allergies',
     ];
+    public function owner()
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
 }
