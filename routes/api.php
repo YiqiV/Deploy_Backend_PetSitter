@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\BookingController;
 
 // ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
@@ -20,5 +21,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Endpoint Dashboard 
     Route::get('/dashboard', [DashboardController::class, 'index']);
-    
+
+    Route::apiResource('bookings', BookingController::class);
+
 });
