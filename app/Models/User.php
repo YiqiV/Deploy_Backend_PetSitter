@@ -15,6 +15,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'phone',
+        'photo',
+        'address',
     ];
 
     protected $hidden = [
@@ -28,5 +31,9 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+    public function pets()
+    {
+        return $this->hasMany(Pet::class, 'owner_id');
     }
 }

@@ -13,16 +13,16 @@ return new class extends Migration
     {
         Schema::create('pets', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
             $table->string('name');
-            $table->string('type');
+            $table->string('species');
             $table->string('breed')->nullable();
             $table->string('age')->nullable();
-            $table->string('photo')->nullable();
+            $table->string('photo_url')->nullable();
+            $table->text('notes')->nullable();
             $table->string('weight')->nullable();
             $table->string('personality')->nullable();
             $table->string('special_needs')->nullable();
-            $table->text('notes')->nullable();
             $table->text('feeding')->nullable();
             $table->text('medication')->nullable();
             $table->text('allergies')->nullable();

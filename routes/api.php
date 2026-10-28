@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ProfileController;
 
 // ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
@@ -20,5 +21,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Endpoint Dashboard 
     Route::get('/dashboard', [DashboardController::class, 'index']);
+
+    // Endpoint Profil
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::post('/profile', [ProfileController::class, 'update']);
+
+    // Endpoint Logout
+    Route::post('/logout', function (Request $request) {
+        $request->user()->currentAccessToken()->delete();
+        return response()->json(['message' => 'Logged out']);
+    });
     
 });
