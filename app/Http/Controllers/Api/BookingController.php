@@ -10,7 +10,11 @@ class BookingController extends Controller
 {
     public function index()
     {
-        $bookings = Booking::all();
+        $bookings = Booking::with([
+            'owner',
+            'sitter',
+            'pet',
+        ])->get();
 
         return response()->json([
             'sucess' => true,
@@ -54,7 +58,11 @@ class BookingController extends Controller
 
     public function show($id)
     {
-        $booking = Booking::find($id);
+        $booking = Booking::with([
+            'owner',
+            'sitter',
+            'pet',
+        ])->findOrFail($id);
 
         return response()->json([
             'success' => true,
