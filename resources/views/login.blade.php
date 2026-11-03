@@ -1,33 +1,33 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PetCare | Login</title>
-  <!-- Gunakan asset() agar Laravel bisa baca CSS di folder public -->
-  <link rel="stylesheet" href="{{ asset('css/global.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/component.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/login.css') }}">
-</head>
-<body class="login-body">
+@extends('layouts.app')
+
+@section('title', 'PetCare | Login')
+
+@section('body-class', 'login-body')
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/login.css') }}">
+@endpush
+
+@section('content')
   <main class="shell no-nav login-shell">
-    <!-- Arahkan ke route splash jika ada, atau biarkan / -->
-    <a class="login-back" href="/" aria-label="Back to splash">←</a>
-    <div class="login-mark"><div class="login-logo">🐾</div><div class="brand">Pet<span>Care</span></div></div>
-    <section class="login-heading"><span class="login-kicker">WELCOME TO PETCARE</span><h1 id="loginTitle">Welcome back!</h1><p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p></section>
+     <a class="login-back" href="/" aria-label="Back to splash">←</a>
+     <div class="login-mark"><div class="login-logo">🐾</div><div class="brand">Pet<span>Care</span></div></div>
+     <section class="login-heading"><span class="login-kicker">WELCOME TO PETCARE</span><h1 id="loginTitle">Welcome back!</h1><p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p></section>
     
-    <form id="authForm" novalidate>
+     <form id="authForm" novalidate>
       <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required></div>
       <div class="field"><div class="label-row"><label for="password">Password</label><button class="text-button" id="forgotPassword" type="button">Forgot password?</button></div><div class="password-wrap"><input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required><button class="show-password" id="togglePassword" type="button" aria-label="Show password">Show</button></div></div>
       <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
       <button class="btn full login-submit" id="submitAuth" type="submit">Login <span aria-hidden="true">→</span></button>
-    </form>
+     </form>
     
-    <div class="login-divider"><span></span><small>or continue with</small><span></span></div>
-    <div class="grid2 social-buttons"><button class="secondary" id="googleLogin" type="button"><strong class="social-g">G</strong> Google</button><button class="secondary" id="appleLogin" type="button"><strong>●</strong> Apple</button></div>
-    <p class="login-switch" id="switchPrompt">Don't have an account? <button id="switchMode" type="button">Create account</button></p>
-  </main>
+     <div class="login-divider"><span></span><small>or continue with</small><span></span></div>
+     <div class="grid2 social-buttons"><button class="secondary" id="googleLogin" type="button"><strong class="social-g">G</strong> Google</button><button class="secondary" id="appleLogin" type="button"><strong>●</strong> Apple</button></div>
+     <p class="login-switch" id="switchPrompt">Don't have an account? <button id="switchMode" type="button">Create account</button></p>
+   </main>
+@endsection
 
+@push('scripts')
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -46,8 +46,7 @@
   }
   
   $('switchMode').addEventListener('click', () => { isRegister=!isRegister; updateMode(); });
-  
-  // --- LOGIKA UTAMA: TEMBAK API LARAVEL ---
+
   $('authForm').addEventListener('submit', e => {
     e.preventDefault();
     const email=$('email').value.trim(), password=$('password').value;
@@ -55,10 +54,9 @@
     if (!email || !$('email').checkValidity()) { message('Please enter a valid email address.'); $('email').focus(); return; }
     if (password.length < 6) { message('Password must contain at least 6 characters.'); $('password').focus(); return; }
 
-    // Tentukan mau login atau register
     const url = isRegister ? '/api/register' : '/api/login';
     const payload = { email: email, password: password };
-    if (isRegister) { payload.name = email.split('@')[0] || 'Pet Parent'; } // Nama sementara dari email
+    if (isRegister) { payload.name = email.split('@')[0] || 'Pet Parent'; }
 
     message('Processing...', 'info');
 
@@ -70,10 +68,8 @@
     .then(async res => {
         const data = await res.json();
         if (res.ok) {
-            // SIMPAN TOKEN KE LOCAL STORAGE
             localStorage.setItem('token', data.access_token); 
             message(isRegister ? 'Account created! Opening PetCare…' : 'Login successful. Opening PetCare…', 'success');
-            // Arahkan ke route /home
             setTimeout(() => { window.location.href='/home'; }, 500);
         } else {
             message(data.message || 'Email atau password salah.', 'error');
@@ -83,10 +79,9 @@
   });
 
   $('togglePassword').addEventListener('click', () => { const input=$('password'); const show=input.type==='password'; input.type=show?'text':'password'; $('togglePassword').textContent=show?'Hide':'Show'; $('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password'); });
-  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected in this demo. Please use any valid email and a password with at least 6 characters.', 'info'));
-  $('googleLogin').addEventListener('click', () => message('Google sign-in is a demo button. Enter an email and password to continue.', 'info'));
-  $('appleLogin').addEventListener('click', () => message('Apple sign-in is a demo button. Enter an email and password to continue.', 'info'));
+  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected yet. Use any valid email.', 'info'));
+  $('googleLogin').addEventListener('click', () => message('Google sign-in is a demo button.', 'info'));
+  $('appleLogin').addEventListener('click', () => message('Apple sign-in is a demo button.', 'info'));
 })();
 </script>
-</body>
-</html>
+@endpush

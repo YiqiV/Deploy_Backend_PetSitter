@@ -17,6 +17,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'phone',
+        'photo',
+        'address',
     ];
 
     protected $hidden = [
@@ -41,4 +44,5 @@ class User extends Authenticatable
     {
         return $this->hasMany(Booking::class,'owner_id');
     }
+    
 }

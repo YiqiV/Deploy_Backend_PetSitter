@@ -5,8 +5,13 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\MessageController;
+
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PetController;
+
 
 // ROUTE UMUM (Di luar pagar, bebas diakses tanpa token)
 Route::post('/login', [AuthController::class, 'login']);
@@ -28,4 +33,21 @@ Route::post('/messages', [MessageController::class, 'store']);
 
     Route::apiResource('bookings', BookingController::class);
 
+    // Endpoint Profil
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::post('/profile', [ProfileController::class, 'update']);
+
+    // Endpoint Logout
+    Route::post('/logout', function (Request $request) {
+        $request->user()->currentAccessToken()->delete();
+        return response()->json(['message' => 'Logged out']);
+    });
+    
+    // Endpoint Hewan
+    Route::get('/pets', [PetController::class, 'index']);
+    Route::post('/pets', [PetController::class, 'store']);
+    Route::get('/pets/{id}', [PetController::class, 'show']);
+    Route::post('/pets/{id}', [PetController::class, 'update']);
+    Route::delete('/pets/{id}', [PetController::class, 'destroy']);
+    
 });

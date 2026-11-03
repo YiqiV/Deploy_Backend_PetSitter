@@ -26,4 +26,5 @@ class SitterProfile extends Model
     {
         return $this->hasMany(Booking::class, 'sitter_id');
     }
+    
 }
