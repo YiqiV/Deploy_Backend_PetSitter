@@ -36,7 +36,7 @@
  ]; let index=0,startX=0;
  const hero=document.getElementById('splashSwipe'), dots=document.querySelectorAll('#splashDots span'), next=document.getElementById('splashNext'), prev=document.getElementById('splashPrev');
  function render(){const s=slides[index];document.getElementById('slideKicker').textContent=s.kicker;document.getElementById('slideTitle').innerHTML=s.title;document.getElementById('slideText').textContent=s.text;dots.forEach((d,i)=>d.classList.toggle('active',i===index));document.getElementById('splashDots').setAttribute('aria-label',`Slide ${index+1} of 3`);next.innerHTML=index===2?'Get Started <span aria-hidden="true">→</span>':'Next <span aria-hidden="true">→</span>';next.classList.toggle('full',index===2);prev.style.visibility=index===0?'hidden':'visible';document.getElementById('splashSkip').style.visibility=index===2?'hidden':'visible';}
- function move(delta){if(index+delta<0)return;if(index+delta>=slides.length){location.href='{{ route('login') }}';return;}index+=delta;render();}
+ function move(delta){if(index+delta<0)return;if(index+delta>=slides.length){location.href='{{ route('register') }}';return;}index+=delta;render();}
  next.addEventListener('click',()=>move(1));prev.addEventListener('click',()=>move(-1));hero.addEventListener('pointerdown',e=>{startX=e.clientX});hero.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>60)move(dx<0?1:-1)});render();
 })();
 </script>

@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
 @section('title', 'PetCare | Login')
-
 @section('body-class', 'login-body')
 
 @push('styles')
@@ -10,20 +9,39 @@
 
 @section('content')
   <main class="shell no-nav login-shell">
-     <a class="login-back" href="/" aria-label="Back to splash">←</a>
+     <a class="login-back" href="{{ url('/') }}" aria-label="Back to splash">←</a>
+     
      <div class="login-mark"><div class="login-logo">🐾</div><div class="brand">Pet<span>Care</span></div></div>
-     <section class="login-heading"><span class="login-kicker">WELCOME TO PETCARE</span><h1 id="loginTitle">Welcome back!</h1><p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p></section>
+     
+     <section class="login-heading">
+       <span class="login-kicker">WELCOME TO PETCARE</span>
+       <h1 id="loginTitle">Welcome back!</h1>
+       <p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p>
+     </section>
     
      <form id="authForm" novalidate>
-      <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required></div>
-      <div class="field"><div class="label-row"><label for="password">Password</label><button class="text-button" id="forgotPassword" type="button">Forgot password?</button></div><div class="password-wrap"><input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required><button class="show-password" id="togglePassword" type="button" aria-label="Show password">Show</button></div></div>
+      <div class="field">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+      </div>
+      
+      <div class="field">
+        <div class="label-row">
+          <label for="password">Password</label>
+          <button class="text-button" id="forgotPassword" type="button">Forgot password?</button>
+        </div>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required>
+          <button class="show-password" id="togglePassword" type="button" aria-label="Show password">Show</button>
+        </div>
+      </div>
+      
       <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+      
       <button class="btn full login-submit" id="submitAuth" type="submit">Login <span aria-hidden="true">→</span></button>
      </form>
-    
-     <div class="login-divider"><span></span><small>or continue with</small><span></span></div>
-     <div class="grid2 social-buttons"><button class="secondary" id="googleLogin" type="button"><strong class="social-g">G</strong> Google</button><button class="secondary" id="appleLogin" type="button"><strong>●</strong> Apple</button></div>
-     <p class="login-switch" id="switchPrompt">Don't have an account? <button id="switchMode" type="button">Create account</button></p>
+
+     <p class="login-switch">Don't have an account? <a href="{{ url('/register') }}" style="text-decoration: none; font-weight: bold; color: inherit;">Create account</a></p>
    </main>
 @endsection
 
@@ -31,21 +49,12 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let isRegister = false;
   
-  function message(text, type='error') { const el=$('authMessage'); el.textContent=text; el.className='auth-message '+type; }
-  
-  function updateMode() {
-    $('loginTitle').textContent = isRegister ? 'Create your account' : 'Welcome back!';
-    $('loginSubtitle').textContent = isRegister ? 'Join PetCare and make every day better for your pet.' : 'Sign in to continue caring for your pet.';
-    $('submitAuth').innerHTML = (isRegister ? 'Create Account' : 'Login') + ' <span aria-hidden="true">→</span>';
-    $('switchPrompt').innerHTML = isRegister ? "Already have an account? <button id='switchMode' type='button'>Log in</button>" : "Don't have an account? <button id='switchMode' type='button'>Create account</button>";
-    $('password').autocomplete = isRegister ? 'new-password' : 'current-password';
-    $('authMessage').textContent='';
-    $('switchMode').addEventListener('click', () => { isRegister=!isRegister; updateMode(); });
+  function message(text, type='error') { 
+      const el=$('authMessage'); 
+      el.textContent=text; 
+      el.className='auth-message '+type; 
   }
-  
-  $('switchMode').addEventListener('click', () => { isRegister=!isRegister; updateMode(); });
 
   $('authForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -54,22 +63,18 @@
     if (!email || !$('email').checkValidity()) { message('Please enter a valid email address.'); $('email').focus(); return; }
     if (password.length < 6) { message('Password must contain at least 6 characters.'); $('password').focus(); return; }
 
-    const url = isRegister ? '/api/register' : '/api/login';
-    const payload = { email: email, password: password };
-    if (isRegister) { payload.name = email.split('@')[0] || 'Pet Parent'; }
-
     message('Processing...', 'info');
 
-    fetch(url, {
+    fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ email: email, password: password })
     })
     .then(async res => {
         const data = await res.json();
         if (res.ok) {
             localStorage.setItem('token', data.access_token); 
-            message(isRegister ? 'Account created! Opening PetCare…' : 'Login successful. Opening PetCare…', 'success');
+            message('Login successful. Opening PetCare…', 'success');
             setTimeout(() => { window.location.href='/home'; }, 500);
         } else {
             message(data.message || 'Email atau password salah.', 'error');
@@ -78,10 +83,14 @@
     .catch(err => { message('Server error. Please try again.', 'error'); });
   });
 
-  $('togglePassword').addEventListener('click', () => { const input=$('password'); const show=input.type==='password'; input.type=show?'text':'password'; $('togglePassword').textContent=show?'Hide':'Show'; $('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password'); });
-  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected yet. Use any valid email.', 'info'));
-  $('googleLogin').addEventListener('click', () => message('Google sign-in is a demo button.', 'info'));
-  $('appleLogin').addEventListener('click', () => message('Apple sign-in is a demo button.', 'info'));
+  $('togglePassword').addEventListener('click', () => { 
+      const input=$('password'); 
+      const show=input.type==='password'; 
+      input.type=show?'text':'password'; 
+      $('togglePassword').textContent=show?'Hide':'Show'; 
+  });
+  
+  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected yet.', 'info'));
 })();
 </script>
 @endpush
