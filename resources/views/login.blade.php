@@ -4,93 +4,103 @@
 @section('body-class', 'login-body')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/component.css') }}">
     <link rel="stylesheet" href="{{ asset('css/login.css') }}">
 @endpush
 
 @section('content')
-  <main class="shell no-nav login-shell">
-     <a class="login-back" href="{{ url('/') }}" aria-label="Back to splash">←</a>
-     
-     <div class="login-mark"><div class="login-logo">🐾</div><div class="brand">Pet<span>Care</span></div></div>
-     
-     <section class="login-heading">
-       <span class="login-kicker">WELCOME TO PETCARE</span>
-       <h1 id="loginTitle">Welcome back!</h1>
-       <p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p>
-     </section>
-    
-     <form id="authForm" novalidate>
-      <div class="field">
-        <label for="email">Email address</label>
-        <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
-      </div>
-      
-      <div class="field">
-        <div class="label-row">
-          <label for="password">Password</label>
-          <button class="text-button" id="forgotPassword" type="button">Forgot password?</button>
-        </div>
-        <div class="password-wrap">
-          <input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required>
-          <button class="show-password" id="togglePassword" type="button" aria-label="Show password">Show</button>
-        </div>
-      </div>
-      
-      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
-      
-      <button class="btn full login-submit" id="submitAuth" type="submit">Login <span aria-hidden="true">→</span></button>
-     </form>
+  <main class="shell login-shell">
 
-     <p class="login-switch">Don't have an account? <a href="{{ url('/register') }}" style="text-decoration: none; font-weight: bold; color: inherit;">Create account</a></p>
-   </main>
+    <a href="{{ url('/') }}" class="login-back">‹</a>
+
+    <div class="login-mark">
+      <div class="login-logo">🐾</div>
+      <h2>PetCare</h2>
+    </div>
+
+    <section class="login-heading">
+      <div class="login-kicker">WELCOME BACK</div>
+      <h1>Welcome back!</h1>
+      <p class="sub">Sign in to continue caring for your pet.</p>
+    </section>
+
+    <form id="loginForm" autocomplete="off">
+
+      <div class="field">
+        <label for="loginEmail">Email Address</label>
+        <input type="email" id="loginEmail" name="email" placeholder="Enter your email" required>
+      </div>
+
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <div class="password-wrap">
+          <input type="password" id="loginPassword" name="password" placeholder="Enter your password" required>
+          <button type="button" class="show-password" data-password="loginPassword">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn full login-submit">Login</button>
+      <p id="authMessage" class="auth-message"></p>
+
+    </form>
+
+    <p class="login-switch">
+      Don't have an account?
+      <a href="{{ url('/register') }}">Create account</a>
+    </p>
+
+  </main>
 @endsection
 
 @push('scripts')
 <script>
 (() => {
-  const $ = id => document.getElementById(id);
-  
-  function message(text, type='error') { 
-      const el=$('authMessage'); 
-      el.textContent=text; 
-      el.className='auth-message '+type; 
-  }
+  const form = document.getElementById('loginForm');
+  const emailInput = document.getElementById('loginEmail');
+  const passwordInput = document.getElementById('loginPassword');
+  const messageEl = document.getElementById('authMessage');
+  const showBtn = document.querySelector('.show-password');
 
-  $('authForm').addEventListener('submit', e => {
+  showBtn.addEventListener('click', () => {
+    const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+    passwordInput.setAttribute('type', type);
+    showBtn.textContent = type === 'password' ? 'Show' : 'Hide';
+  });
+
+   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const email=$('email').value.trim(), password=$('password').value;
-    
-    if (!email || !$('email').checkValidity()) { message('Please enter a valid email address.'); $('email').focus(); return; }
-    if (password.length < 6) { message('Password must contain at least 6 characters.'); $('password').focus(); return; }
-
-    message('Processing...', 'info');
+    messageEl.textContent = 'Processing...';
+    messageEl.style.color = 'blue';
 
     fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ email: email, password: password })
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        email: emailInput.value,
+        password: passwordInput.value
+      })
     })
-    .then(async res => {
-        const data = await res.json();
-        if (res.ok) {
-            localStorage.setItem('token', data.access_token); 
-            message('Login successful. Opening PetCare…', 'success');
-            setTimeout(() => { window.location.href='/home'; }, 500);
-        } else {
-            message(data.message || 'Email atau password salah.', 'error');
-        }
+    .then(response => response.json().then(data => ({ status: response.status, body: data })))
+    .then(res => {
+      if (res.status === 200) {
+        localStorage.setItem('token', res.body.access_token);
+        messageEl.textContent = 'Login successful. Opening PetCare…';
+        messageEl.style.color = 'green';
+        setTimeout(() => window.location.href = '/home', 1000);
+      } else {
+        messageEl.textContent = res.body.message || 'Email atau password salah.';
+        messageEl.style.color = 'red';
+      }
     })
-    .catch(err => { message('Server error. Please try again.', 'error'); });
+    .catch(err => {
+      messageEl.textContent = 'Server error. Please try again.';
+      messageEl.style.color = 'red';
+    });
   });
-
-  $('togglePassword').addEventListener('click', () => { 
-      const input=$('password'); 
-      const show=input.type==='password'; 
-      input.type=show?'text':'password'; 
-      $('togglePassword').textContent=show?'Hide':'Show'; 
-  });
-  
-  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected yet.', 'info'));
 })();
 </script>
 @endpush

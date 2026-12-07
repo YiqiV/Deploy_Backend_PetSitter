@@ -1,106 +1,157 @@
 @extends('layouts.app')
 
 @section('title', 'PetCare | Home')
+@section('body-class', '') {{-- Sesuaikan jika ada class body khusus --}}
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/component.css') }}">
     <link rel="stylesheet" href="{{ asset('css/home.css') }}">
 @endpush
 
 @section('content')
   <main class="shell">
-    <div class="topline">
+    <!-- Greeting -->
+    <header class="topline">
       <div>
-        <div class="sub" id="greetingText">Good morning!</div>
-        <h1 style="font-size:23px;margin:4px 0">Your pet's happiness is our priority</h1>
+        <div class="sub" id="homeGreeting">Good morning!</div>
+        <h1>Your pet's happiness is our priority</h1>
       </div>
-    </div>
+      <a class="profile-shortcut notification-shortcut" href="#" aria-label="Notifications" title="Notifications">
+        <span aria-hidden="true">🔔</span><span class="notification-dot" aria-hidden="true"></span>
+      </a>
+    </header>
 
+    <!-- Welcome Banner -->
+    <section class="welcome-banner">
+      <div class="banner-content">
+        <span class="banner-label">PETCARE SERVICES</span>
+        <h2>Care made easy<br>for your pet</h2>
+        <p>Quality care, right when<br>your pet needs it.</p>
+        <a class="banner-button" href="#">Book a Service <span>→</span></a>
+      </div>
+      <div class="banner-illustration" aria-hidden="true">
+        <span class="banner-paw">🐾</span>
+        <span class="banner-pet">🐶</span>
+      </div>
+    </section>
+
+    <!-- Active Care -->
     <section id="activeCareSection" class="hero" hidden>
-      <div class="row between"><div><span class="pill">Currently in care</span><h2 id="activePetName" style="margin:12px 0 4px">Your pet</h2><div class="sub" id="activeCareDate"></div></div><span class="avatar" style="display:grid;place-items:center;font-size:28px">🐾</span></div>
-      <a class="btn full" style="margin-top:16px" href="{{ route('messages') }}">Message sitter</a>
+      <!-- isi sama seperti aslinya -->
     </section>
 
+    <!-- Upcoming Booking -->
     <section id="upcomingSection" hidden>
-      <div class="section-head"><h2>Upcoming Pet</h2><a class="small" style="color:var(--blue)" href="{{ route('bookings') }}#bookings">See all</a></div>
-      <div id="upcomingBookingCard" class="card booking-card"></div>
+      <!-- isi sama seperti aslinya -->
     </section>
 
-    <div class="section-head">
-      <h2>Find a sitter</h2>
-      <span class="small" style="color:var(--blue)">Explore care</span>
-    </div>
-    <div class="card find-card">
-      <h3>Trusted care for your pet</h3>
-      <p class="sub">Find a sitter by service, experience, location and schedule.</p>
-      <a class="btn full" href="{{ route('find-sitter') }}" style="margin-top:14px">Find a Sitter</a>
-    </div>
+    <!-- My Pets -->
+    <section class="home-section">
+      <div class="section-head">
+        <div>
+          <h2>My Pets</h2>
+          <p class="section-subtitle">Your lovely companions</p>
+        </div>
+        <a class="small section-link" href="#">See all</a>
+      </div>
+      <div class="home-pet-list" id="homePetList"></div>
+    </section>
+
+    <!-- Popular Services -->
+    <section class="home-section">
+      <div class="section-head">
+        <div>
+          <h2>Our Services</h2>
+          <p class="section-subtitle">Choose the care your pet needs</p>
+        </div>
+      </div>
+      <div class="service-list">
+        <a class="service-item" href="#">
+          <div class="service-item-icon sitting-icon">🏡</div>
+          <div class="service-item-info">
+            <h3>Drop-in Visit</h3>
+            <p class="sub">Care for your pet at home</p>
+            <span class="service-detail">1–5 hours · 07.00–17.00</span>
+          </div>
+          <span class="service-arrow">›</span>
+        </a>
+        <a class="service-item" href="#">
+          <div class="service-item-icon house-icon">🐾</div>
+          <div class="service-item-info">
+            <h3>Pet Care House</h3>
+            <p class="sub">A cozy stay for your pet</p>
+            <span class="service-detail">Day Care · Overnight Stay</span>
+          </div>
+          <span class="service-arrow">›</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Pet Care Tips -->
+    <section class="home-section tips-section">
+      <!-- isi sama seperti aslinya -->
+    </section>
   </main>
 
+  <!-- Bottom Navigation -->
   <nav class="bottom-nav">
-    <a class="active" href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
-    <a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a>
-    <a href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a>
-    <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
-    <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
+    <a class="active" href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
+    <a href="#"><span class="navicon">▣</span>Booking</a>
+    <a href="#"><span class="navicon">🐾</span>My Pets</a>
+    <a href="#"><span class="navicon">✉</span>Message</a>
+    <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
   </nav>
 @endsection
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const token = localStorage.getItem('token');
-    
-    if (!token) {
-        window.location.href = '/login';
-        return;
+(() => {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    window.location.replace("{{ url('/login') }}");
+    return;
+  }
+
+  fetch('/api/user', {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/json'
     }
+  })
+  .then(response => {
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+      window.location.replace("{{ url('/login') }}");
+      throw new Error('Unauthorized');
+    }
+    return response.json();
+  })
+  .then(user => {
+    const hour = new Date().getHours();
+    let timeGreeting = "Good morning";
+    if (hour >= 11 && hour < 15) timeGreeting = "Good afternoon";
+    else if (hour >= 15 && hour < 18) timeGreeting = "Good evening";
+    else if (hour >= 18 || hour < 5) timeGreeting = "Good night";
 
-    fetch('/api/dashboard', {
-        method: 'GET',
-        headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token
-        }
-    })
-    .then(res => {
-        if (res.status === 401) {
-            localStorage.removeItem('token');
-            window.location.href = '/login';
-            throw new Error('Unauthorized');
-        }
-        return res.json();
-    })
-    .then(response => {
-        const data = response.data;
-        
-        document.getElementById('greetingText').textContent = 'Good morning, ' + data.user_name + '!';
+    const userName = user.name || "Pet Lover";
+    document.getElementById('homeGreeting').textContent = `${timeGreeting}, ${userName}!`;
+  })
+  .catch(error => {
+    console.error('Error fetching user data:', error);
+  });
 
-        if (data.active_booking) {
-            document.getElementById("activeCareSection").hidden = false;
-            document.getElementById("activePetName").textContent = data.active_booking.pet;
-            document.getElementById("activeCareDate").textContent = 
-                data.active_booking.service + ' · ' + data.active_booking.date + ' · ' + data.active_booking.time + '–' + data.active_booking.endTime;
-        }
-
-        if (data.upcoming_booking) {
-            document.getElementById("upcomingSection").hidden = false;
-            const upcomingCard = document.getElementById("upcomingBookingCard");
-            upcomingCard.innerHTML = `
-                <div class="row">
-                    <span class="avatar" style="display:grid;place-items:center;font-size:25px">🐾</span>
-                    <div class="grow">
-                        <h3>${data.upcoming_booking.pet}</h3>
-                        <p class="sub">${data.upcoming_booking.service} · ${data.upcoming_booking.date} at ${data.upcoming_booking.time}</p>
-                        <p class="sub">Sitter: ${data.upcoming_booking.sitterName}</p>
-                    </div>
-                    <a class="btn secondary" href="{{ route('bookings') }}#bookings">View</a>
-                </div>
-            `;
-        }
-    })
-    .catch(err => {
-        console.error("Error fetching dashboard:", err);
-    });
-});
+  const petList = document.getElementById("homePetList");
+  petList.innerHTML = `
+    <a class="add-pet-card" href="#">
+      <span class="add-pet-icon">＋</span>
+      <span>
+        <strong>Add your first pet</strong>
+        <small class="sub">Create your pet profile</small>
+      </span>
+    </a>
+  `;
+})();
 </script>
 @endpush

@@ -1,21 +1,165 @@
+
 /* HOME PAGE */
+
 .topline {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .topline h1 {
   color: var(--text);
+  font-size: 23px;
   font-weight: 750;
   line-height: 1.35;
+  margin: 4px 0 0;
 }
 
 .topline .sub {
   font-size: 14px;
 }
+
+.profile-shortcut {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: #eaf2ff;
+  color: var(--blue);
+  font-size: 23px;
+  text-decoration: none;
+}
+
+/* WELCOME BANNER */
+
+.welcome-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 190px;
+  padding: 20px;
+  margin-bottom: 28px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #1f6fe5, #6f94c9);
+  color: #fff;
+}
+
+.banner-content {
+  position: relative;
+  z-index: 2;
+  max-width: 65%;
+}
+
+.banner-label {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.banner-content h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+  line-height: 1.25;
+  font-weight: 800;
+}
+
+.banner-content p {
+  margin: 0 0 15px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.banner-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  background: #fff;
+  color: #1f6fe5;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.banner-button span {
+  font-size: 16px;
+}
+
+.banner-illustration {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  width: 130px;
+  height: 160px;
+  display: grid;
+  place-items: center;
+}
+
+.banner-pet {
+  position: absolute;
+  right: 0;
+  bottom: 15px;
+  display: grid;
+  place-items: center;
+  width: 105px;
+  height: 105px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 65px;
+}
+
+.banner-paw {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  z-index: 1;
+  font-size: 30px;
+  transform: rotate(-20deg);
+  opacity: 0.8;
+}
+
+/* SECTION HEAD */
+
+.home-section {
+  margin-bottom: 27px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.section-head h2 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+
+.section-link {
+  color: var(--blue);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.section-subtitle {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ACTIVE CARE */
 
 .hero {
   padding: 22px;
@@ -36,11 +180,14 @@
   font-size: 12px;
 }
 
-.hero img.avatar {
+.pet-avatar {
+  display: grid;
+  place-items: center;
   width: 76px;
   height: 76px;
   border: 3px solid rgba(255, 255, 255, 0.6);
   border-radius: 18px;
+  font-size: 28px;
 }
 
 .hero .pill {
@@ -56,18 +203,7 @@
   background: #edf4ff;
 }
 
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 13px;
-}
-
-.section-head h2 {
-  font-size: 17px;
-  letter-spacing: -0.3px;
-}
+/* UPCOMING BOOKING */
 
 .booking-card {
   margin-bottom: 27px;
@@ -78,50 +214,295 @@
 }
 
 .booking-card .avatar {
+  display: grid;
+  place-items: center;
   width: 62px;
   height: 62px;
   border-radius: 14px;
+  font-size: 25px;
+  flex-shrink: 0;
 }
 
-.booking-card h3,
-.find-card h3 {
+.booking-card h3 {
   font-size: 15px;
 }
 
 .booking-card .sub {
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .booking-card .btn {
   padding: 9px 13px;
   font-size: 12px;
+  flex-shrink: 0;
 }
 
-.find-card {
-  margin-bottom: 24px;
+/* MY PETS */
+
+.home-pet-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
 
-.find-card h3 {
+.home-pet-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #fff;
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.2s ease;
+}
+
+.home-pet-card:active {
+  transform: scale(0.98);
+}
+
+.home-pet-image {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: #eaf2ff;
+  font-size: 30px;
+}
+
+.home-pet-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-pet-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-pet-info h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.home-pet-info .sub {
+  margin: 0;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-pet-arrow {
+  color: #9aabc2;
+  font-size: 25px;
+}
+
+.add-pet-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px;
+  border: 1px dashed #b8cce8;
+  border-radius: 17px;
+  background: #f8fbff;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.add-pet-icon {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 14px;
+  background: #eaf2ff;
+  color: var(--blue);
+  font-size: 25px;
+}
+
+.add-pet-card strong,
+.add-pet-card small {
+  display: block;
+}
+
+.add-pet-card strong {
   margin-bottom: 4px;
+  font-size: 13px;
 }
 
-.find-card .sub {
-  font-size: 13px;
+.add-pet-card small {
+  font-size: 11px;
+}
+
+/* POPULAR SERVICES */
+
+.service-list {
+  display: grid;
+  gap: 10px;
+}
+
+.service-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #fff;
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+
+.service-item:active {
+  transform: scale(0.98);
+}
+
+.service-item-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  font-size: 25px;
+}
+
+.sitting-icon {
+  background: #eaf2ff;
+}
+
+.walking-icon {
+  background: #e9f8ef;
+}
+
+.grooming-icon {
+  background: #fff1e8;
+}
+
+.service-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.service-item-info h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.service-item-info .sub {
+  margin: 0;
+  font-size: 11px;
+}
+
+.service-arrow {
+  color: #9aabc2;
+  font-size: 25px;
+}
+
+/* PET CARE TIPS */
+
+.tips-label {
+  color: var(--blue);
+  font-size: 11px;
+}
+
+.tips-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid #dce9fa;
+  background: #f3f8ff;
+}
+
+.tips-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 25px;
+}
+
+.tips-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tips-category {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.tips-content h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.tips-content .sub {
+  margin: 0;
+  font-size: 11px;
   line-height: 1.6;
 }
 
 /* RESPONSIVE */
+
 @media (max-width: 360px) {
   .shell {
     padding: 20px 14px 105px;
+  }
+
+  .topline h1 {
+    font-size: 21px;
+  }
+
+  .welcome-banner {
+    min-height: 180px;
+    padding: 16px;
+  }
+
+  .banner-content {
+    max-width: 68%;
+  }
+
+  .banner-content h2 {
+    font-size: 21px;
+  }
+
+  .banner-illustration {
+    right: -10px;
+    width: 115px;
+  }
+
+  .banner-pet {
+    width: 90px;
+    height: 90px;
+    font-size: 55px;
   }
 
   .hero {
     padding: 17px;
   }
 
-  .hero img.avatar {
+  .pet-avatar {
     width: 62px;
     height: 62px;
   }
@@ -160,4 +541,22 @@
     border: 1px solid var(--border);
     border-radius: 0 0 24px 24px;
   }
+
+/* SERVICE DETAILS */
+
+.service-detail {
+  display: block;
+  margin-top: 7px;
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
 }
+
+.house-icon {
+  background: #f0eaff;
+}
+
+}
+
+.notification-shortcut{position:relative;display:grid;place-items:center;font-size:25px;text-decoration:none}.notification-dot{position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:2px solid #fff}

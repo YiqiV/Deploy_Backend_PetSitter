@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
 @section('title', 'PetCare | Register')
-
 @section('body-class', 'login-body')
 
 @push('styles')
@@ -56,8 +55,8 @@
       </div>
 
       <button type="submit" class="btn full login-submit">Create Account</button>
-
       <p id="authMessage" class="auth-message"></p>
+
     </form>
 
     <p class="login-switch">
@@ -69,6 +68,76 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/auth-mockup.js') }}"></script>
-    <script src="{{ asset('js/petcare-language.js') }}"></script>
+<script>
+(() => {
+  document.querySelectorAll('.show-password').forEach(button => {
+    button.addEventListener('click', function() {
+      const targetId = this.getAttribute('data-password');
+      const inputField = document.getElementById(targetId);
+      
+      if (inputField.type === 'password') {
+        inputField.type = 'text';
+        this.textContent = 'Hide';
+      } else {
+        inputField.type = 'password';
+        this.textContent = 'Show';
+      }
+    });
+  });
+
+  const form = document.getElementById('registerForm');
+  const messageEl = document.getElementById('authMessage');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById('registerName').value;
+    const email = document.getElementById('registerEmail').value;
+    const password = document.getElementById('registerPassword').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+
+    if (password !== confirmPassword) {
+      messageEl.textContent = 'Password dan Confirm Password tidak cocok!';
+      messageEl.style.color = 'red';
+      return;
+    }
+
+    messageEl.textContent = 'Processing...';
+    messageEl.style.color = 'blue';
+
+    fetch('/api/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        name: name,
+        email: email,
+        password: password,
+        password_confirmation: confirmPassword
+      })
+    })
+    .then(response => response.json().then(data => ({ status: response.status, body: data })))
+    .then(res => {
+      if (res.status === 200 || res.status === 201) {
+        messageEl.textContent = 'Akun berhasil dibuat! Mengalihkan ke Login...';
+        messageEl.style.color = 'green';
+        setTimeout(() => window.location.href = '/login', 1500);
+      } else {
+        let errorMsg = res.body.message || 'Gagal mendaftar.';
+        if (res.body.errors) {
+           errorMsg = Object.values(res.body.errors)[0][0];
+        }
+        messageEl.textContent = errorMsg;
+        messageEl.style.color = 'red';
+      }
+    })
+    .catch(err => {
+      messageEl.textContent = 'Server error. Please try again.';
+      messageEl.style.color = 'red';
+    });
+  });
+})();
+</script>
 @endpush
