@@ -7,10 +7,10 @@
 @endpush
 
 @section('content')
-  <main class="shell profile-shell">
+<main class="shell profile-shell">
   <header class="topline"><div><p class="sub">YOUR ACCOUNT</p><h1>My Profile</h1></div><button class="icon-button" id="openSettings" aria-label="Open settings">⚙</button></header>
   <section class="card profile-card">
-    <button class="profile-avatar" id="profileAvatarButton" type="button" aria-label="Change profile photo" title="Change profile photo"><span id="profileAvatarFallback">👩🏻</span><img id="profileAvatarImage" alt="Profile photo" hidden></button>
+    <button class="profile-avatar" id="profileAvatarButton" type="button" aria-label="Change profile photo" title="Change profile photo"><span id="profileAvatarFallback">👤</span><img id="profileAvatarImage" alt="Profile photo" hidden></button>
     <input id="profilePhotoInput" type="file" accept="image/*" hidden>
     <p class="profile-photo-hint">Tap the photo to change it</p>
     <h2 id="profileName">Loading...</h2><p class="sub" id="profileEmail"></p>
@@ -19,21 +19,21 @@
   </section>
   <h2 class="profile-section-title">Pet care</h2>
   <section class="card profile-menu-card">
-    <a class="profile-menu" href="{{ route( 'pets' ) }}"><span><i>🐾</i><span><strong>My Pets</strong><small>Manage your pet profiles</small></span></span><b>›</b></a>
-    <a class="profile-menu" href="{{ route( 'bookings' ) }}"><span><i>▣</i><span><strong>Booking History</strong><small>Upcoming and past bookings</small></span></span><b>›</b></a>
-    <a class="profile-menu" href="{{ route( 'messages' ) }}"><span><i>✉</i><span><strong>Messages</strong><small>Chat during active bookings</small></span></span><b>›</b></a>
+    <a class="profile-menu" href="{{ route('pets') }}"><span><i>🐾</i><span><strong>My Pets</strong><small>Manage your pet profiles</small></span></span><b>›</b></a>
+    <a class="profile-menu" href="{{ route('bookings') }}#bookings"><span><i>▣</i><span><strong>Booking History</strong><small>Upcoming and past bookings</small></span></span><b>›</b></a>
+    <a class="profile-menu" href="{{ route('messages') }}"><span><i>✉</i><span><strong>Messages</strong><small>Chat during active bookings</small></span></span><b>›</b></a>
   </section>
   <h2 class="profile-section-title">Preferences & support</h2>
   <section class="card profile-menu-card">
     <button class="profile-menu" id="openNotifications"><span><i>♧</i><span><strong>Notifications</strong><small>Choose what updates you receive</small></span></span><b>›</b></button>
     <button class="profile-menu" id="openSettingsMenu"><span><i>⚙</i><span><strong>Settings</strong><small>App preferences and privacy</small></span></span><b>›</b></button>
-    <button class="profile-menu" id="openHelp"><span><i>?</i><span><strong>Help & Support</strong><small>Frequently asked questions</small></span></span><b>›</b></button>
+    <button class="profile-menu" id="openHelp"><span><i>?</i><span><strong>Customer Service</strong><small>Chat with PetCare support</small></span></span><b>›</b></button>
     <button class="profile-menu" id="aboutApp"><span><i>♡</i><span><strong>About PetCare</strong><small>Version and app information</small></span></span><b>›</b></button>
   </section>
   <button class="btn logout-button full" id="logoutButton">Log Out</button>
   <p class="profile-footnote">PetCare · Thoughtful care for your best friend</p>
 </main>
-<nav class="bottom-nav"><a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a><a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a><a href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a><a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a><a class="active" href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a></nav>
+<nav class="bottom-nav"><a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a><a href="{{ route('bookings') }}#bookings"><span class="navicon">▣</span>Booking</a><a href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a><a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a><a class="active" href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a></nav>
 <dialog id="profileDialog" class="profile-dialog"><form method="dialog" id="profileDialogForm"><header><h2 id="dialogTitle">Profile</h2><button class="dialog-close" value="cancel" aria-label="Close">×</button></header><div id="dialogContent"></div><div class="dialog-actions" id="dialogActions"></div></form></dialog>
 @endsection
 
@@ -66,7 +66,10 @@
     });
     if (res.status === 401) { goLogin(); throw new Error('Unauthorized'); }
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.message || 'Something went wrong.');
+    if (!res.ok) {
+      const firstError = body.errors ? Object.values(body.errors)[0][0] : null;
+      throw new Error(firstError || body.message || 'Something went wrong.');
+    }
     return body.data ?? body;
   }
 
@@ -137,11 +140,11 @@
       <label for="editEmail">Email address</label>
       <input id="editEmail" type="email" value="${esc(user.email)}" required maxlength="120">`,
       `<button class="btn secondary" value="cancel">Cancel</button>
-      <button class="btn" id="saveProfile" type="button">Save changes</button>`);
+       <button class="btn" id="saveProfile" type="button">Save changes</button>`);
 
     $('saveProfile').onclick = async () => {
       const name = $('editName').value.trim();
-      const email = $('editEmail').value.trim();
+      const email = $('editEmail').value.trim().toLowerCase();
       if (!name || !email) { alert('Please enter your name and email.'); return; }
       try {
         user = await api('/profile', {
@@ -157,12 +160,15 @@
     };
   });
 
-  // ---------- Settings (tersimpan di browser) ----------
+  // ---------- Settings: bahasa (tersimpan di browser) ----------
   function settings() {
     open('Settings', `
       <div class="profile-option">
-        <span><strong>Dark mode</strong><small>Use the darker app appearance</small></span>
-        <input id="darkMode" type="checkbox" ${localStorage.getItem('petcareDarkMode') === 'true' ? 'checked' : ''}>
+        <span><strong>Language</strong><small>Choose the app language</small></span>
+        <select id="appLanguage">
+          <option value="en" ${localStorage.getItem('petcareLanguage') !== 'id' ? 'selected' : ''}>English</option>
+          <option value="id" ${localStorage.getItem('petcareLanguage') === 'id' ? 'selected' : ''}>Bahasa Indonesia</option>
+        </select>
       </div>
       <div class="profile-option">
         <span><strong>Privacy</strong><small>Preferences are stored in this browser</small></span>
@@ -170,11 +176,11 @@
       </div>`,
       `<button class="btn" id="saveSettings" type="button">Save preferences</button>`);
 
-    $('saveSettings').onclick = () => {
-      localStorage.setItem('petcareDarkMode', String($('darkMode').checked));
-      document.body.classList.toggle('profile-dark', $('darkMode').checked);
-      dialog.close();
-    };
+    $('appLanguage').addEventListener('change', () => {
+      if (window.PetCareLanguage) window.PetCareLanguage.set($('appLanguage').value);
+      else localStorage.setItem('petcareLanguage', $('appLanguage').value);
+    });
+    $('saveSettings').onclick = () => dialog.close();
   }
   $('openSettings').onclick = settings;
   $('openSettingsMenu').onclick = settings;
@@ -186,8 +192,8 @@
     <label class="check-option"><input id="careNotifs" type="checkbox" ${localStorage.getItem('petcareCareNotifications') !== 'false' ? 'checked' : ''}> Pet care reminders</label>`,
     `<button class="btn" id="saveNotifications" type="button">Save preferences</button>`);
 
-  // ---------- Help dan About ----------
-  $('openHelp').onclick = () => open('Help & Support', `
+  // ---------- Customer Service dan About ----------
+  $('openHelp').onclick = () => open('Customer Service', `
     <details open><summary>How do I book a sitter?</summary><p>Open Booking, choose a sitter, select your pet and schedule, then finish the checkout.</p></details>
     <details><summary>When can I chat with a sitter?</summary><p>The conversation is available only during the booking's active time and closes when the booking ends.</p></details>
     <details><summary>Where is my pet information stored?</summary><p>Your pet information is saved to your PetCare account.</p></details>`,
@@ -220,4 +226,5 @@
   });
 })();
 </script>
+<script src="{{ asset('js/petcare-language.js') }}"></script>
 @endpush
