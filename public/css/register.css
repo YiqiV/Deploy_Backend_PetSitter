@@ -1,0 +1,32 @@
+
+.register-shell {
+  padding-bottom: 30px;
+}
+
+.register-shell .login-mark {
+  margin: 18px 0 25px;
+}
+
+.register-shell .login-heading {
+  margin-bottom: 22px;
+}
+
+.register-shell .field {
+  margin: 14px 0;
+}
+
+.field-hint {
+  font-size: 10px;
+  color: #8a96a8;
+  margin: 6px 0 0;
+}
+
+.register-shell .login-submit {
+  margin-top: 12px;
+}
+
+@media (min-width: 700px) {
+  .register-shell {
+    min-height: 844px;
+  }
+}

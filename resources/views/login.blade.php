@@ -1,87 +1,106 @@
 @extends('layouts.app')
 
 @section('title', 'PetCare | Login')
-
 @section('body-class', 'login-body')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/component.css') }}">
     <link rel="stylesheet" href="{{ asset('css/login.css') }}">
 @endpush
 
 @section('content')
-  <main class="shell no-nav login-shell">
-     <a class="login-back" href="/" aria-label="Back to splash">←</a>
-     <div class="login-mark"><div class="login-logo">🐾</div><div class="brand">Pet<span>Care</span></div></div>
-     <section class="login-heading"><span class="login-kicker">WELCOME TO PETCARE</span><h1 id="loginTitle">Welcome back!</h1><p class="muted" id="loginSubtitle">Sign in to continue caring for your pet.</p></section>
-    
-     <form id="authForm" novalidate>
-      <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required></div>
-      <div class="field"><div class="label-row"><label for="password">Password</label><button class="text-button" id="forgotPassword" type="button">Forgot password?</button></div><div class="password-wrap"><input id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required><button class="show-password" id="togglePassword" type="button" aria-label="Show password">Show</button></div></div>
-      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
-      <button class="btn full login-submit" id="submitAuth" type="submit">Login <span aria-hidden="true">→</span></button>
-     </form>
-    
-     <div class="login-divider"><span></span><small>or continue with</small><span></span></div>
-     <div class="grid2 social-buttons"><button class="secondary" id="googleLogin" type="button"><strong class="social-g">G</strong> Google</button><button class="secondary" id="appleLogin" type="button"><strong>●</strong> Apple</button></div>
-     <p class="login-switch" id="switchPrompt">Don't have an account? <button id="switchMode" type="button">Create account</button></p>
-   </main>
+  <main class="shell login-shell">
+
+    <a href="{{ url('/') }}" class="login-back">‹</a>
+
+    <div class="login-mark">
+      <div class="login-logo">🐾</div>
+      <h2>PetCare</h2>
+    </div>
+
+    <section class="login-heading">
+      <div class="login-kicker">WELCOME BACK</div>
+      <h1>Welcome back!</h1>
+      <p class="sub">Sign in to continue caring for your pet.</p>
+    </section>
+
+    <form id="loginForm" autocomplete="off">
+
+      <div class="field">
+        <label for="loginEmail">Email Address</label>
+        <input type="email" id="loginEmail" name="email" placeholder="Enter your email" required>
+      </div>
+
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <div class="password-wrap">
+          <input type="password" id="loginPassword" name="password" placeholder="Enter your password" required>
+          <button type="button" class="show-password" data-password="loginPassword">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn full login-submit">Login</button>
+      <p id="authMessage" class="auth-message"></p>
+
+    </form>
+
+    <p class="login-switch">
+      Don't have an account?
+      <a href="{{ url('/register') }}">Create account</a>
+    </p>
+
+  </main>
 @endsection
 
 @push('scripts')
 <script>
 (() => {
-  const $ = id => document.getElementById(id);
-  let isRegister = false;
-  
-  function message(text, type='error') { const el=$('authMessage'); el.textContent=text; el.className='auth-message '+type; }
-  
-  function updateMode() {
-    $('loginTitle').textContent = isRegister ? 'Create your account' : 'Welcome back!';
-    $('loginSubtitle').textContent = isRegister ? 'Join PetCare and make every day better for your pet.' : 'Sign in to continue caring for your pet.';
-    $('submitAuth').innerHTML = (isRegister ? 'Create Account' : 'Login') + ' <span aria-hidden="true">→</span>';
-    $('switchPrompt').innerHTML = isRegister ? "Already have an account? <button id='switchMode' type='button'>Log in</button>" : "Don't have an account? <button id='switchMode' type='button'>Create account</button>";
-    $('password').autocomplete = isRegister ? 'new-password' : 'current-password';
-    $('authMessage').textContent='';
-    $('switchMode').addEventListener('click', () => { isRegister=!isRegister; updateMode(); });
-  }
-  
-  $('switchMode').addEventListener('click', () => { isRegister=!isRegister; updateMode(); });
+  const form = document.getElementById('loginForm');
+  const emailInput = document.getElementById('loginEmail');
+  const passwordInput = document.getElementById('loginPassword');
+  const messageEl = document.getElementById('authMessage');
+  const showBtn = document.querySelector('.show-password');
 
-  $('authForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const email=$('email').value.trim(), password=$('password').value;
-    
-    if (!email || !$('email').checkValidity()) { message('Please enter a valid email address.'); $('email').focus(); return; }
-    if (password.length < 6) { message('Password must contain at least 6 characters.'); $('password').focus(); return; }
-
-    const url = isRegister ? '/api/register' : '/api/login';
-    const payload = { email: email, password: password };
-    if (isRegister) { payload.name = email.split('@')[0] || 'Pet Parent'; }
-
-    message('Processing...', 'info');
-
-    fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-    })
-    .then(async res => {
-        const data = await res.json();
-        if (res.ok) {
-            localStorage.setItem('token', data.access_token); 
-            message(isRegister ? 'Account created! Opening PetCare…' : 'Login successful. Opening PetCare…', 'success');
-            setTimeout(() => { window.location.href='/home'; }, 500);
-        } else {
-            message(data.message || 'Email atau password salah.', 'error');
-        }
-    })
-    .catch(err => { message('Server error. Please try again.', 'error'); });
+  showBtn.addEventListener('click', () => {
+    const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+    passwordInput.setAttribute('type', type);
+    showBtn.textContent = type === 'password' ? 'Show' : 'Hide';
   });
 
-  $('togglePassword').addEventListener('click', () => { const input=$('password'); const show=input.type==='password'; input.type=show?'text':'password'; $('togglePassword').textContent=show?'Hide':'Show'; $('togglePassword').setAttribute('aria-label',show?'Hide password':'Show password'); });
-  $('forgotPassword').addEventListener('click', () => message('Password reset is not connected yet. Use any valid email.', 'info'));
-  $('googleLogin').addEventListener('click', () => message('Google sign-in is a demo button.', 'info'));
-  $('appleLogin').addEventListener('click', () => message('Apple sign-in is a demo button.', 'info'));
+   form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    messageEl.textContent = 'Processing...';
+    messageEl.style.color = 'blue';
+
+    fetch('/api/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        email: emailInput.value,
+        password: passwordInput.value
+      })
+    })
+    .then(response => response.json().then(data => ({ status: response.status, body: data })))
+    .then(res => {
+      if (res.status === 200) {
+        localStorage.setItem('token', res.body.access_token);
+        messageEl.textContent = 'Login successful. Opening PetCare…';
+        messageEl.style.color = 'green';
+        setTimeout(() => window.location.href = '/home', 1000);
+      } else {
+        messageEl.textContent = res.body.message || 'Email atau password salah.';
+        messageEl.style.color = 'red';
+      }
+    })
+    .catch(err => {
+      messageEl.textContent = 'Server error. Please try again.';
+      messageEl.style.color = 'red';
+    });
+  });
 })();
 </script>
 @endpush

@@ -25,7 +25,7 @@ class RegisterController extends Controller
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
-            'password' => Hash::make($request->password), // Password wajib di-hash!
+            'password' => Hash::make($request->password), 
         ]);
 
         // Bikin token login otomatis (biar user nggak perlu login ulang setelah daftar)

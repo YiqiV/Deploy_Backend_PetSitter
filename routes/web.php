@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'splash')->name('splash');
 Route::view('/login', 'login')->name('login');
+Route::view('/register', 'register')->name('register');
 Route::view('/home', 'home')->name('home');
 Route::view('/pets', 'pets')->name('pets');
 Route::view('/pet-profile', 'pet-profile')->name('pet-profile');
