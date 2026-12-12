@@ -34,10 +34,12 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     
     // Endpoint Hewan
-    Route::get('/pets', [PetController::class, 'index'])->name('api.pets');
+    Route::get('/pets', [PetController::class, 'index'])->name('api.pets.index');
     Route::post('/pets', [PetController::class, 'store'])->name('pets.store');
     Route::get('/pets/{pet}', [PetController::class, 'show'])->name('api.pets.show');
     Route::delete('/pets/{pet}', [PetController::class, 'destroy'])->name('pets.destroy');
+
+    Route::view('/sitter/profile', 'PetSitter.profile-sitter')->name('sitter.profile');
     
 });
 
