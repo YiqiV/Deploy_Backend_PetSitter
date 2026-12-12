@@ -16,6 +16,7 @@ class AuthController extends Controller
         $request->validate([
             'email' => 'required|email',
             'password' => 'required',
+            'role' => 'required|string|in:pet_owner,pet_sitter,admin' // Pastikan role sesuai
         ]);
 
         $user = User::where('email', $request->email)->first();
@@ -23,6 +24,12 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Email atau password salah.'],
+            ]);
+        }
+
+        if ($user->role !== $request->role) {
+            throw ValidationException::withMessages([
+                'email' => ['Akun ini tidak terdaftar sebagai ' . str_replace('_', ' ', $request->role) . '.'],
             ]);
         }
 
@@ -36,10 +43,8 @@ class AuthController extends Controller
         ]);
     }
     
-    // Fungsi untuk Logout
     public function logout(Request $request)
     {
-        // Hapus token yang sedang digunakan
         $request->user()->currentAccessToken()->delete();
         
         return response()->json([
