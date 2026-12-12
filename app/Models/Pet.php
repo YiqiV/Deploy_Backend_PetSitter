@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\User;
 use App\Models\Booking;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Pet extends Model
 {
@@ -15,16 +16,19 @@ class Pet extends Model
         'breed',
         'age',
         'photo_url',
-        'notes',
         'weight',
-        'personality',
-        'special_needs',
-        'feeding',
-        'medication',
-        'allergies',
+        'health_notes',
+        'care_routine_notes',
     ];
 
-    public function owner()
+    protected function casts(): array
+    {
+        return [
+            'weight' => 'decimal:1',
+        ];
+    }
+
+    public function owner(): BelongsTo
     {
         return $this->belongTo(User::class, 'owner_id');
     }

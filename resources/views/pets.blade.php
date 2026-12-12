@@ -1,271 +1,298 @@
 @extends('layouts.app')
 
-@section('title', 'PetCare | Pets')
+@section('title', 'PetCare | My Pets')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/pets.css') }}">
 @endpush
 
 @section('content')
-    <main class="shell pets-shell">
-        <header class="topline">
-            <div>
-                <h1>My Pets</h1>
-                <p class="sub">Manage your lovely companions</p>
-            </div>
-            <span class="pill" id="petCount">0 pets</span>
-        </header>
-        <section id="petList" class="pet-list" aria-live="polite"></section>
-        <button class="btn full" id="showPetForm" type="button">＋ Add New Pet</button>
-        <form id="addPetForm" class="card add-pet-form" hidden>
-            <h2>Add your pet</h2>
-            <p class="sub">Add your pet here, then choose them directly when making a booking.</p>
-            <div class="field">
-                <label for="newPetName">Pet name</label>
-                <input id="newPetName" name="name" placeholder="e.g. Mochi" required maxlength="40">
-            </div>
-            <div class="field">
-                <label for="newPetType">Animal</label>
-                <select id="newPetType" name="type" required>
-                    <option value="Dog">Dog</option>
-                    <option value="Cat">Cat</option>
-                    <option value="Bird">Bird</option>
-                    <option value="Rabbit">Rabbit</option>
-                    <option value="Other">Other</option>
-                </select>
-            </div>
-            <div class="field">
-                <label for="newPetBreed">Breed (optional)</label>
-                <input id="newPetBreed" name="breed" placeholder="e.g. Pomeranian" maxlength="50">
-            </div>
-            <div class="field">
-                <label for="newPetAge">Age (optional)</label>
-                <input id="newPetAge" name="age" placeholder="e.g. 8 months" maxlength="30">
-            </div>
-            <div class="field">
-                <label for="newPetPhoto">Pet photo (optional)</label>
-                <label class="photo-upload" for="newPetPhoto">
-                    <img id="petPhotoPreview" alt="Pet photo preview" hidden>
-                    <span id="photoUploadPrompt">
-                        <strong>＋ Add a photo</strong>
-                        <small>JPG, PNG or WEBP · max 2 MB</small>
-                    </span>
-                </label>
-                <input id="newPetPhoto" name="photo" type="file" accept="image/*" class="visually-hidden">
-            </div>
-            <div class="pet-form-actions">
-                <button class="btn secondary" id="cancelPetForm" type="button">Cancel</button>
-                <button class="btn" type="submit">Save Pet</button>
-            </div>
-        </form>
-        <p class="pet-storage-note">Your pet list is saved in this browser so it can be selected on the Booking page.</p>
-    </main>
-        <nav class="bottom-nav">
-          <a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
-          <a href="{{ route('bookings') }}"><span class="navicon">▣</span>Booking</a>
-          <a class="active" href="{{ route('pets') }}"><span class="navicon">🐾</span>My Pets</a>
-          <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
-          <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
-        </nav>
+<main class="shell pets-shell">
+    <header class="topline">
+        <div>
+            <h1>My Pets</h1>
+            <p class="sub">Manage your lovely companions</p>
+        </div>
+        <span id="petCount" class="pill">0 pets</span>
+    </header>
+
+    <div id="petMessage" class="card" role="status" hidden></div>
+
+    <section id="petList" class="pet-list" aria-live="polite">
+        <div class="card center">Loading pets...</div>
+    </section>
+
+    <button class="btn full" id="showPetForm" type="button">
+        ＋ Add New Pet
+    </button>
+
+    <form id="addPetForm" class="card add-pet-form"
+          enctype="multipart/form-data" hidden>
+        <h2>Add your pet</h2>
+
+        <div class="field">
+            <label for="newPetName">Pet name</label>
+            <input id="newPetName" name="name" maxlength="40" required>
+        </div>
+
+        <div class="field">
+            <label for="newPetSpecies">Animal</label>
+            <select id="newPetSpecies" name="species" required>
+                <option value="" selected disabled>Choose animal</option>
+                <option value="Dog">Dog</option>
+                <option value="Cat">Cat</option>
+                <option value="Bird">Bird</option>
+                <option value="Rabbit">Rabbit</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="newPetBreed">Breed</label>
+            <input id="newPetBreed" name="breed" maxlength="50" required>
+        </div>
+
+        <div class="field">
+            <label for="newPetAge">Age</label>
+            <input id="newPetAge" name="age" maxlength="30"
+                   placeholder="e.g. 1 Year" required>
+        </div>
+
+        <div class="field">
+            <label for="newPetWeight">Weight (kg)</label>
+            <input id="newPetWeight" name="weight" type="number"
+                   min="0.1" max="200" step="0.1" required>
+        </div>
+
+        <div class="field">
+            <label for="newPetHealth">Health, allergies &amp; medication</label>
+            <textarea id="newPetHealth" name="health_notes" rows="3" maxlength="1000" placeholder="Write None if not applicable" required></textarea>
+        </div>
+
+        <div class="field">
+            <label for="newPetBehavior"> Behavior &amp; care routine </label>
+            <textarea id="newPetBehavior" name="care_routine_notes" rows="3" maxlength="1000" placeholder="Describe behavior and care routine" required></textarea>
+        </div>
+
+        <div class="field">
+            <label for="newPetPhoto">Pet photo (optional)</label>
+            <input id="newPetPhoto" name="photo" type="file"
+                   accept="image/jpeg,image/png,image/webp">
+
+            <img id="petPhotoPreview"
+                 alt="Pet photo preview"
+                 hidden
+                 style="width:120px;height:120px;object-fit:cover;border-radius:12px;margin-top:10px">
+        </div>
+
+        <div class="pet-form-actions">
+            <button class="btn secondary" id="cancelPetForm" type="button">
+                Cancel
+            </button>
+            <button class="btn" id="savePetButton" type="submit">
+                Save Pet
+            </button>
+        </div>
+    </form>
+
+    <p class="pet-storage-note">Your pets are saved to your PetCare account.</p>
+</main>
+
+<nav class="bottom-nav">
+    <a href="{{ route('home') }}"><span class="navicon">⌂</span>Home</a>
+    <a href="{{ route('bookings') }}#bookings"><span class="navicon">▣</span>Booking</a>
+    <a class="active" href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>
+    <a href="{{ route('messages') }}"><span class="navicon">✉</span>Message</a>
+    <a href="{{ route('profile') }}"><span class="navicon">♙</span>Profile</a>
+</nav>
 @endsection
 
 @push('scripts')
 <script>
 (() => {
-  const KEY = "petcarePets";
-  const PROFILE_URL = "{{ route('pet-profile') }}";
-  const defaults = [
-    {
-        id:"pet-milo",
-        name:"Milo",
-        type:"Dog",
-        breed:"Golden Retriever",
-        age:"2 years",
-        emoji:"🐶"
-    },
-    {
-        id:"pet-luna",
-        name:"Luna",
-        type:"Cat",
-        breed:"Domestic Short Hair",
-        age:"3 years",
-        emoji:"🐱"
-    },
-    {
-        id:"pet-coco",
-        name:"Coco",
-        type:"Bird",
-        breed:"Cockatiel",
-        age:"1 year",
-        emoji:"🐦"
-    }
-  ];
-  const $ = id => document.getElementById(id);
-  function readPets() {
-    try {
-      const value = localStorage.getItem(KEY);
-      if (value != null) {
-        const pets = JSON.parse(value);
-        if (Array.isArray(pets)) return pets;
-      }
-    } catch (e) {}
-    return defaults.slice();
-  }
-    function savePets(pets) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(pets));
-    } catch (e) {
-      alert("Browser storage is unavailable. Pet data may not be saved.");
-    }
-  }
+    const token = localStorage.getItem('token');
+    const loginUrl = @json(route('login'));
+    const list = document.getElementById('petList');
+    const count = document.getElementById('petCount');
+    const message = document.getElementById('petMessage');
+    const form = document.getElementById('addPetForm');
+    const photoInput = document.getElementById('newPetPhoto');
+    const photoPreview = document.getElementById('petPhotoPreview');
+    const saveButton = document.getElementById('savePetButton');
 
-  function esc(v) {
-    return String(v || "").replace(/[&<>"']/g, c => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[c]));
-  }
-
-  const emojiFor = type => ({
-    Dog: "🐶",
-    Cat: "🐱",
-    Bird: "🐦",
-    Rabbit: "🐰",
-    Other: "🐾"
-  }[type] || "🐾");
-
-  let pendingPhoto = "";
-  const photoInput = $("newPetPhoto");
-
-  photoInput.addEventListener("change", () => {
-    const file = photoInput.files && photoInput.files[0];
-
-    if (!file) {
-      pendingPhoto = "";
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
-      alert("Please choose an image file.");
-      photoInput.value = "";
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      alert("Photo must be 2 MB or smaller.");
-      photoInput.value = "";
-      return;
+    if (!token) {
+        window.location.href = loginUrl;
+        return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingPhoto = String(reader.result || "");
-      $("petPhotoPreview").src = pendingPhoto;
-      $("petPhotoPreview").hidden = false;
-      $("photoUploadPrompt").hidden = true;
+    const headers = {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${token}`
     };
-    reader.readAsDataURL(file);
-  });
 
-  function resetPhoto() {
-    pendingPhoto = "";
-    photoInput.value = "";
-    $("petPhotoPreview").removeAttribute("src");
-    $("petPhotoPreview").hidden = true;
-    $("photoUploadPrompt").hidden = false;
-  }
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
 
-  function petCardHtml(p) {
-    const avatar = p.photo
-      ? `<img class="pet-card-photo" src="${p.photo}" alt="${esc(p.name)}">`
-      : (p.emoji || emojiFor(p.type));
-    const detail = esc(p.breed || p.type) + (p.age ? " · " + esc(p.age) : "");
+    async function api(url, options = {}) {
+        const response = await fetch(url, {
+            ...options,
+            headers: { ...headers, ...(options.headers || {}) }
+        });
 
-    return `
-    <article class="card pet-card" data-href="${PROFILE_URL}?pet=${esc(p.id)}" style="cursor:pointer">
-        <div class="pet-card-emoji">${avatar}</div>
-        <div class="pet-card-info">
-          <h3>${esc(p.name)}</h3>
-          <p class="sub">${detail}</p>
-          <span class="pill">${esc(p.type || "Pet")}</span>
-        </div>
-        <button class="remove-pet" type="button" data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">×</button>
-      </article>`;
-  }
+        const result = await response.json().catch(() => ({}));
 
-  const emptyHtml = `
-    <div class="card empty-pets">
-      <div>🐾</div>
-      <h3>No pets yet</h3>
-      <p class="sub">Add your first pet to start booking a sitter.</p>
-    </div>`;
-
-  function render() {
-    const pets = readPets();
-    $("petCount").textContent = `${pets.length} pet${pets.length === 1 ? "" : "s"}`;
-    $("petList").innerHTML = pets.length ? pets.map(petCardHtml).join("") : emptyHtml;
-
-    document.querySelectorAll("[data-remove]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const pet = readPets().find(p => p.id === btn.dataset.remove);
-        if (pet && confirm(`Remove ${pet.name} from My Pets?`)) {
-          savePets(readPets().filter(p => p.id !== btn.dataset.remove));
-          render();
+        if (response.status === 401) {
+            localStorage.removeItem('token');
+            window.location.href = loginUrl;
+            throw new Error('Please log in again.');
         }
-      });
-    });
 
-    document.querySelectorAll(".pet-card").forEach(card => {
-      card.addEventListener("click", e => {
-        if (e.target.closest("[data-remove]")) return;
-        location.href = card.dataset.href;
-      });
-    });
-  }
+        if (!response.ok) {
+            const firstError = result.errors
+                ? Object.values(result.errors)[0]?.[0]
+                : null;
+            throw new Error(firstError || result.message || 'Request failed.');
+        }
 
-  $("showPetForm").addEventListener("click", () => {
-    $("addPetForm").hidden = false;
-    $("newPetName").focus();
-  });
-
-  $("cancelPetForm").addEventListener("click", () => {
-    $("addPetForm").reset();
-    resetPhoto();
-    $("addPetForm").hidden = true;
-  });
-
-  $("addPetForm").addEventListener("submit", e => {
-    e.preventDefault();
-
-    const name = $("newPetName").value.trim();
-    if (!name) return;
-
-    const pets = readPets();
-    if (pets.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-      alert("A pet with this name is already in My Pets.");
-      return;
+        return result;
     }
 
-    const type = $("newPetType").value;
-    pets.push({
-      id: `pet-${Date.now()}`,
-      name,
-      type,
-      breed: $("newPetBreed").value.trim(),
-      age: $("newPetAge").value.trim(),
-      photo: pendingPhoto,
-      emoji: emojiFor(type)
+    function showMessage(text) {
+        message.textContent = text;
+        message.hidden = false;
+    }
+
+    function renderPets(pets) {
+        count.textContent = `${pets.length} ${pets.length === 1 ? 'pet' : 'pets'}`;
+
+        if (!pets.length) {
+            list.innerHTML = `
+                <div class="card empty-pets">
+                    <div>🐾</div>
+                    <h3>No pets yet</h3>
+                    <p class="sub">Add your first pet to start booking a sitter.</p>
+                </div>`;
+            return;
+        }
+
+        const icons = { Dog: '🐶', Cat: '🐱', Bird: '🐦', Rabbit: '🐰', Other: '🐾' };
+
+        list.innerHTML = pets.map(pet => `
+            <article class="card pet-card">
+                <a class="pet-card-open"
+                   href="{{ url('/pet-profile') }}?id=${encodeURIComponent(pet.id)}">
+                    <div class="pet-card-emoji">
+                        ${pet.photo_url
+                            ? `<img class="pet-card-photo"
+                                    src="${esc(pet.photo_url)}"
+                                    alt="${esc(pet.name)}">`
+                            : (icons[pet.species] || '🐾')}
+                    </div>
+                    <div class="pet-card-info">
+                        <h3>${esc(pet.name)}</h3>
+                        <p class="sub">${esc(pet.breed || pet.species)} · ${esc(pet.age)}</p>
+                        <span class="pill">${esc(pet.species)}</span>
+                        <small class="pet-view-hint">Lihat detail hewan →</small>
+                    </div>
+                </a>
+                <button class="remove-pet" type="button"
+                        data-delete-id="${esc(pet.id)}"
+                        data-pet-name="${esc(pet.name)}">×</button>
+            </article>
+        `).join('');
+
+        list.querySelectorAll('[data-delete-id]').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm(`Remove ${button.dataset.petName}?`)) return;
+
+                try {
+                    await api(`/api/pets/${button.dataset.deleteId}`, {
+                        method: 'DELETE'
+                    });
+                    await loadPets();
+                    showMessage('Pet removed.');
+                } catch (error) {
+                    showMessage(error.message);
+                }
+            });
+        });
+    }
+
+    async function loadPets() {
+        try {
+            const result = await api('/api/pets');
+            renderPets(result.data || []);
+        } catch (error) {
+            list.innerHTML = `<div class="card">${esc(error.message)}</div>`;
+        }
+    }
+
+    photoInput.addEventListener('change', () => {
+        const file = photoInput.files?.[0];
+
+        if (!file) {
+            photoPreview.hidden = true;
+            photoPreview.removeAttribute('src');
+            return;
+        }
+
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            showMessage('Choose a JPG, PNG, or WEBP image.');
+            photoInput.value = '';
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            showMessage('The photo must be 2 MB or smaller.');
+            photoInput.value = '';
+            return;
+        }
+
+        photoPreview.src = URL.createObjectURL(file);
+        photoPreview.hidden = false;
     });
 
-    savePets(pets);
-    $("addPetForm").reset();
-    resetPhoto();
-    $("addPetForm").hidden = true;
-    render();
-  });
+    document.getElementById('showPetForm').addEventListener('click', () => {
+        form.hidden = false;
+        document.getElementById('newPetName').focus();
+    });
 
-  render();
+    document.getElementById('cancelPetForm').addEventListener('click', () => {
+        form.reset();
+        photoPreview.hidden = true;
+        photoPreview.removeAttribute('src');
+        form.hidden = true;
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        message.hidden = true;
+        saveButton.disabled = true;
+        saveButton.textContent = 'Saving...';
+
+        try {
+            await api('/api/pets', {
+                method: 'POST',
+                body: new FormData(form)
+            });
+
+            form.reset();
+            photoPreview.hidden = true;
+            photoPreview.removeAttribute('src');
+            form.hidden = true;
+
+            await loadPets();
+            showMessage('Pet added successfully.');
+        } catch (error) {
+            showMessage(error.message);
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = 'Save Pet';
+        }
+    });
+
+    loadPets();
 })();
 </script>
 @endpush

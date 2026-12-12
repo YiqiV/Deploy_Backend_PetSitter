@@ -6,27 +6,27 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('pets', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
-            $table->string('name');
-            $table->string('species');
-            $table->string('breed')->nullable();
-            $table->string('age')->nullable();
-            $table->string('photo_url')->nullable();
-            $table->text('notes')->nullable();
-            $table->string('weight')->nullable();
-            $table->string('personality')->nullable();
-            $table->string('special_needs')->nullable();
-            $table->text('feeding')->nullable();
-            $table->text('medication')->nullable();
-            $table->text('allergies')->nullable();
+
+            // Pemilik hewan, terhubung ke tabel users
+            $table->foreignId('user_id')
+                ->constrained()
+                ->cascadeOnDelete();
+
+            $table->string('name', 40);
+            $table->string('type', 20); // Dog, Cat, Bird, Rabbit, Other
+            $table->string('breed', 50);
+            $table->string('age', 30);   // Contoh: "8 months"
+            $table->decimal('weight', 5, 1);
+            $table->text('health');
+            $table->text('behavior');
+            $table->string('photo')->nullable(); // Path foto di storage
+
             $table->timestamps();
+            $table->index(['user_id', 'name']);
         });
     }
 
