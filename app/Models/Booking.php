@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Message;
 use Illuminate\Database\Eloquent\Model;
 
 class Booking extends Model
@@ -30,5 +31,16 @@ class Booking extends Model
     public function sitter()
     {
         return $this->belongsTo(User::class, 'sitter_id');
+    }
+
+    // Relasi ke tabel Owner()
+    public function owner()
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function messages()
+    {
+        return$this->hasMany(Message::class);
     }
 }

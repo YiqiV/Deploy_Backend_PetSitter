@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Pet;
+use App\Models\Booking;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -32,8 +34,15 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
     public function pets()
     {
-        return $this->hasMany(Pet::class, 'owner_id');
+        return $this->hasMany(Pet::class,'owner_id');
     }
+
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class,'owner_id');
+    }
+    
 }
