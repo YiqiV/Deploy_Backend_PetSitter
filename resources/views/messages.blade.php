@@ -22,12 +22,12 @@
   </main>
 
   <nav class="bottom-nav">
-    <a href="home.html"><span class="navicon">⌂</span>Home</a>
-    <a href="my-booking.html"><span class="navicon">▣</span>Booking</a>
-    <a href="pets.html"><span class="navicon">🐾</span>My Pets</a>
-    <a class="active" href="messages.html"><span class="navicon">✉</span>Message</a>
-    <a href="my-profile.html"><span class="navicon">♙</span>Profile</a>
-  </nav>
+    <a href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
+    <a href="{{ url('/my-booking') }}"><span class="navicon">▣</span>Booking</a>
+    <a href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>
+    <a class="active" href="{{ url('/messages') }}"><span class="navicon">✉</span>Message</a>
+    <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
+</nav>
 <script src="../js/petcare-state.js"></script>
 <script>
 (() => {

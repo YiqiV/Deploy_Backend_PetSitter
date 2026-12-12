@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'PetCare | Home')
-@section('body-class', '') {{-- Sesuaikan jika ada class body khusus --}}
+@section('body-class', 'home-body') {{-- Pastikan CSS mu butuh class ini atau tidak --}}
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
@@ -11,24 +11,27 @@
 
 @section('content')
   <main class="shell">
-    <!-- Greeting -->
+
     <header class="topline">
       <div>
         <div class="sub" id="homeGreeting">Good morning!</div>
         <h1>Your pet's happiness is our priority</h1>
       </div>
-      <a class="profile-shortcut notification-shortcut" href="#" aria-label="Notifications" title="Notifications">
+
+      <a class="profile-shortcut notification-shortcut" href="{{ url('/notifications') }}" aria-label="Notifications" title="Notifications">
         <span aria-hidden="true">🔔</span><span class="notification-dot" aria-hidden="true"></span>
       </a>
     </header>
 
-    <!-- Welcome Banner -->
     <section class="welcome-banner">
       <div class="banner-content">
         <span class="banner-label">PETCARE SERVICES</span>
         <h2>Care made easy<br>for your pet</h2>
         <p>Quality care, right when<br>your pet needs it.</p>
-        <a class="banner-button" href="#">Book a Service <span>→</span></a>
+        <!-- Link Book a Service -->
+        <a class="banner-button" href="{{ url('/my-booking') }}">
+          Book a Service <span>→</span>
+        </a>
       </div>
       <div class="banner-illustration" aria-hidden="true">
         <span class="banner-paw">🐾</span>
@@ -36,29 +39,38 @@
       </div>
     </section>
 
-    <!-- Active Care -->
     <section id="activeCareSection" class="hero" hidden>
-      <!-- isi sama seperti aslinya -->
+      <div class="row between">
+        <div>
+          <span class="pill">Currently in care</span>
+          <h2 id="activePetName" style="margin:12px 0 4px">Your pet</h2>
+          <div class="sub" id="activeCareDate"></div>
+        </div>
+        <span class="avatar pet-avatar">🐾</span>
+      </div>
+      <a class="btn full" style="margin-top:16px" href="{{ url('/messages') }}">Message sitter</a>
     </section>
 
-    <!-- Upcoming Booking -->
     <section id="upcomingSection" hidden>
-      <!-- isi sama seperti aslinya -->
+      <div class="section-head">
+        <h2>Upcoming Booking</h2>
+        <a class="small section-link" href="{{ url('/my-booking') }}">See all</a>
+      </div>
+      <div id="upcomingBookingCard" class="card booking-card"></div>
     </section>
 
-    <!-- My Pets -->
     <section class="home-section">
       <div class="section-head">
         <div>
           <h2>My Pets</h2>
           <p class="section-subtitle">Your lovely companions</p>
         </div>
-        <a class="small section-link" href="#">See all</a>
+        <!-- Link See all Pets -->
+        <a class="small section-link" href="{{ url('/pets') }}">See all</a>
       </div>
       <div class="home-pet-list" id="homePetList"></div>
     </section>
 
-    <!-- Popular Services -->
     <section class="home-section">
       <div class="section-head">
         <div>
@@ -66,48 +78,46 @@
           <p class="section-subtitle">Choose the care your pet needs</p>
         </div>
       </div>
-      <div class="service-list">
-        <a class="service-item" href="#">
-          <div class="service-item-icon sitting-icon">🏡</div>
-          <div class="service-item-info">
-            <h3>Drop-in Visit</h3>
-            <p class="sub">Care for your pet at home</p>
-            <span class="service-detail">1–5 hours · 07.00–17.00</span>
-          </div>
-          <span class="service-arrow">›</span>
-        </a>
-        <a class="service-item" href="#">
-          <div class="service-item-icon house-icon">🐾</div>
-          <div class="service-item-info">
-            <h3>Pet Care House</h3>
-            <p class="sub">A cozy stay for your pet</p>
-            <span class="service-detail">Day Care · Overnight Stay</span>
-          </div>
-          <span class="service-arrow">›</span>
-        </a>
-      </div>
+      <div class="service-list" id="petcareServiceList"></div>
     </section>
 
-    <!-- Pet Care Tips -->
-    <section class="home-section tips-section">
-      <!-- isi sama seperti aslinya -->
-    </section>
   </main>
 
-  <!-- Bottom Navigation -->
+  <dialog id="serviceDialog" class="service-dialog">
+    <form method="dialog"><button class="dialog-x" aria-label="Close">×</button></form>
+    <div class="service-dialog-icon" id="serviceDialogIcon">🐾</div>
+    <p class="eyebrow">PETCARE SERVICE</p><h2 id="serviceDialogTitle">Service</h2>
+    <p id="serviceDialogDescription"></p><ul id="serviceDialogFeatures"></ul>
+    <p class="service-dialog-note">Continue to My Booking to choose your pet and preferred schedule.</p>
+    <!-- Link Book this service di dalam Modal -->
+    <a class="btn full" id="serviceBookLink" href="{{ url('/my-booking') }}">Book this service</a>
+  </dialog>
+
   <nav class="bottom-nav">
-    <a class="active" href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
-    <a href="#"><span class="navicon">▣</span>Booking</a>
-    <a href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>    
-    <a href="#"><span class="navicon">✉</span>Message</a>
-    <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
+    <a class="active" href="{{ url('/home') }}">
+      <span class="navicon">⌂</span> Home
+    </a>
+    <a href="{{ url('/my-booking') }}">
+      <span class="navicon">▣</span> Booking
+    </a>
+    <a href="{{ url('/pets') }}">
+      <span class="navicon">🐾</span> My Pets
+    </a>
+    <a href="{{ url('/messages') }}">
+      <span class="navicon">✉</span> Message
+    </a>
+    <a href="{{ url('/my-profile') }}">
+      <span class="navicon">♙</span> Profile
+    </a>
   </nav>
 @endsection
 
 @push('scripts')
 <script>
 (() => {
+  const $ = id => document.getElementById(id);
   const token = localStorage.getItem('token');
+
   if (!token) {
     window.location.replace("{{ url('/login') }}");
     return;
@@ -136,15 +146,13 @@
     else if (hour >= 18 || hour < 5) timeGreeting = "Good night";
 
     const userName = user.name || "Pet Lover";
-    document.getElementById('homeGreeting').textContent = `${timeGreeting}, ${userName}!`;
+    $("homeGreeting").textContent = `${timeGreeting}, ${userName}!`;
   })
-  .catch(error => {
-    console.error('Error fetching user data:', error);
-  });
+  .catch(err => console.error(err));
 
-  const petList = document.getElementById("homePetList");
+  const petList = $("homePetList");
   petList.innerHTML = `
-    <a class="add-pet-card" href="#">
+    <a class="add-pet-card" href="{{ url('/pets') }}">
       <span class="add-pet-icon">＋</span>
       <span>
         <strong>Add your first pet</strong>
@@ -152,6 +160,47 @@
       </span>
     </a>
   `;
+
+  const defaultServices = [
+    {id:'SRV-001',name:'Drop-in Visit',description:'Pet sitter datang ke rumah pemilik untuk memberi makan, menemani, bermain, dan memastikan kebutuhan dasar hewan terpenuhi.',price:75000,features:'Dilakukan di rumah pemilik · Perawatan 1–5 jam',terms:'1–5 jam · 07.00–17.00'},
+    {id:'SRV-002',name:'Pet Care House',description:'Penitipan hewan di PetCare House dengan pemantauan, rutinitas makan, waktu istirahat, dan perawatan siang maupun malam.',price:100000,features:'Day Care atau Overnight Stay · Pengawasan',terms:'Day Care · Overnight Stay'}
+  ];
+  
+  let ownerServices = defaultServices;
+  const serviceList = $('petcareServiceList');
+  
+  if(serviceList) {
+    serviceList.innerHTML = ownerServices.map((service,index)=>`
+      <button class="service-item service-detail-trigger" type="button" data-service="${String(service.name).replace(/"/g,'&quot;')}">
+        <div class="service-item-icon ${index%2?'house-icon':'sitting-icon'}">${index%2?'🐾':'🏡'}</div>
+        <div class="service-item-info">
+          <h3>${service.name}</h3>
+          <p class="sub">${service.description}</p>
+          <span class="service-detail">${service.terms||service.features||''} · Rp${Number(service.price||0).toLocaleString('id-ID')}</span>
+        </div>
+        <span class="service-arrow">›</span>
+      </button>
+    `).join('');
+  }
+
+  document.querySelectorAll('.service-detail-trigger').forEach(card=>{
+    card.addEventListener('click',()=>{
+      const name=card.dataset.service;
+      const service=ownerServices.find(x=>x.name===name)||defaultServices.find(x=>x.name===name)||{};
+      
+      $('serviceDialogIcon').textContent=name.toLowerCase().includes('house')?'🐾':'🏡'; 
+      $('serviceDialogTitle').textContent=name;
+      $('serviceDialogDescription').textContent=service.description||'Informasi layanan PetCare.';
+      
+      const features=String(service.features||service.terms||'').split(/[·,]/).map(x=>x.trim()).filter(Boolean);
+      $('serviceDialogFeatures').innerHTML=features.map(x=>`<li>${x}</li>`).join('');
+      
+      $('serviceBookLink').href=`{{ url('/my-booking') }}`;
+      
+      $('serviceDialog').showModal();
+    });
+  });
+
 })();
 </script>
 @endpush

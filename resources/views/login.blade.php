@@ -77,7 +77,7 @@
   const roleHint = document.getElementById('loginRoleHint');
   const switchPrompt = document.getElementById('switchPrompt');
   
-  let selectedRole = 'pet_owner'; // Default role
+  let selectedRole = 'pet_owner'; 
 
   document.querySelector('.show-password').addEventListener('click', function() {
     const input = document.getElementById('loginPassword');
@@ -95,16 +95,15 @@
       selectedRole = this.getAttribute('data-login-role');
 
       let roleName = 'Pet Owner';
-      let registerText = 'Pet Owner';
-      if (selectedRole === 'pet_sitter') { roleName = 'Pet Sitter'; registerText = 'Pet Sitter'; }
-      if (selectedRole === 'admin') { roleName = 'Admin'; registerText = 'Admin'; }
+      if (selectedRole === 'pet_sitter') { roleName = 'Pet Sitter'; }
+      if (selectedRole === 'admin') { roleName = 'Admin'; }
       
       roleHint.textContent = `Masuk menggunakan akun ${roleName}.`;
 
-      if (selectedRole === 'admin') {
-        switchPrompt.innerHTML = '';
+      if (selectedRole === 'pet_owner') {
+        switchPrompt.innerHTML = `Pet Owner belum punya akun? <a href="{{ url('/register') }}">Register sebagai Pet Owner</a>`;
       } else {
-        switchPrompt.innerHTML = `${registerText} belum punya akun? <a href="{{ url('/register') }}">Register sebagai ${registerText}</a>`;
+        switchPrompt.innerHTML = ''; 
       }
     });
   });
@@ -129,11 +128,25 @@
     .then(response => response.json().then(data => ({ status: response.status, body: data })))
     .then(res => {
       if (res.status === 200) {
+        // Simpan token, role, DAN data user ke localStorage
         localStorage.setItem('token', res.body.access_token);
         localStorage.setItem('role', selectedRole);
+        localStorage.setItem('user', JSON.stringify(res.body.user)); 
+        
         messageEl.textContent = 'Login successful. Opening PetCare…';
         messageEl.style.color = 'green';
-        setTimeout(() => window.location.href = '/home', 1000);
+        
+        // --- LOGIKA REDIRECT BERDASARKAN ROLE ---
+        setTimeout(() => {
+            if (selectedRole === 'pet_owner') {
+                window.location.href = '/home';
+            } else if (selectedRole === 'pet_sitter') {
+                window.location.href = '/sitter/dashboard';
+            } else if (selectedRole === 'admin') {
+                window.location.href = '/admin/dashboard';
+            }
+        }, 1000);
+
       } else {
         messageEl.textContent = res.body.message || 'Email atau password salah.';
         messageEl.style.color = 'red';
