@@ -98,7 +98,7 @@
   <nav class="bottom-nav">
     <a class="active" href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
     <a href="#"><span class="navicon">▣</span>Booking</a>
-    <a href="#"><span class="navicon">🐾</span>My Pets</a>
+    <a href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>    
     <a href="#"><span class="navicon">✉</span>Message</a>
     <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
   </nav>

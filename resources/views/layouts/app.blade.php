@@ -15,5 +15,7 @@
     @yield('content')
 
     @stack('scripts')
+    
+<script src="{{ asset('js/petcare-language.js') }}"></script>
 </body>
 </html>
