@@ -3,6 +3,9 @@ const token = localStorage.getItem('token');
 
 if (!token) {
     window.location.replace('/login');
+} else if (localStorage.getItem('role') !== 'pet_sitter') {
+    const role = localStorage.getItem('role');
+    window.location.replace(role === 'admin' ? '/admin/dashboard' : '/home');
 }
 
 const sitterName = user.name || 'Pet Sitter';

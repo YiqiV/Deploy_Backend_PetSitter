@@ -19,6 +19,8 @@
         role: 'admin',
         status: 'Approved'
     };
+    let databaseOwners = [];
+    let databaseSitters = [];
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -79,7 +81,8 @@
             ['/admin/schedule', 'Jadwal'],
             ['/admin/payments', 'Transaksi'],
             ['/admin/refunds', 'Refund'],
-            ['/admin/reports', 'Laporan']
+            ['/admin/reports', 'Laporan'],
+            ['/admin/settings', 'Settings']
         ];
         
         return `<header class="admin-topbar">
@@ -136,11 +139,18 @@
         host.querySelector('.admin-close').onclick = close;
         host.querySelector('.admin-cancel').onclick = close;
         dlg.addEventListener('click', e => { if (e.target === dlg) close() });
-        host.querySelector('form').onsubmit = e => {
+        host.querySelector('form').onsubmit = async e => {
             e.preventDefault();
             let data = Object.fromEntries(new FormData(e.currentTarget).entries());
-            onSave(data);
-            close();
+            const submit = e.currentTarget.querySelector('[type="submit"]');
+            submit.disabled = true;
+            try {
+                const result = await onSave(data);
+                if (result !== false) close();
+            } catch (error) {
+                alert(error.message || 'Data gagal disimpan. Coba lagi.');
+                submit.disabled = false;
+            }
         };
         dlg.showModal();
     }
@@ -154,7 +164,7 @@
     }
 
     function renderDashboard() {
-        let bs = bookings(), ss = sitters(), os = owners();
+        let bs = bookings(), ss = databaseSitters, os = databaseOwners;
         let paid = bs.filter(b => String(b.paymentStatus || '').toLowerCase().includes('paid'));
         let refund = bs.filter(b => b.refundRequest && ['Refund In Progress', 'Refund Approved'].includes(b.refundRequest.status));
         let issues = bs.filter(b => /failed|expired|pending/i.test(String(b.paymentStatus || '')));
@@ -199,6 +209,64 @@
         el.innerHTML = months.map(x => `<div class="bar-col"><div class="bar-value">${x.count}</div><div class="bar-track"><span style="height:${Math.max(4, x.count / max * 100)}%"></span></div><small>${x.label}</small></div>`).join('');
     }
 
+    async function loadAdminAccounts() {
+        const headers = {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Accept': 'application/json'
+        };
+
+        const [ownerResponse, sitterResponse] = await Promise.all([
+            fetch('/api/admin/users', { headers }),
+            fetch('/api/admin/sitters', { headers })
+        ]);
+
+        if (ownerResponse.ok) databaseOwners = (await ownerResponse.json()).data || [];
+        if (sitterResponse.ok) databaseSitters = (await sitterResponse.json()).data || [];
+
+        const ownersRows = $('#ownersRows');
+        if (ownersRows) {
+            const search = ($('#ownerSearch')?.value || '').trim().toLowerCase();
+            const filtered = databaseOwners.filter(user =>
+                `${user.name} ${user.email}`.toLowerCase().includes(search)
+            );
+            ownersRows.innerHTML = filtered.length
+                ? filtered.map(user => `<tr><td>${esc(user.name)}</td><td>${esc(user.email)}</td><td>${badge('Aktif')}</td><td>—</td></tr>`).join('')
+                : tableEmpty(4, 'Belum ada akun Pet Owner di database.');
+        }
+
+        const sittersGrid = $('#sittersGrid');
+        if (sittersGrid) {
+            sittersGrid.innerHTML = databaseSitters.length
+                ? databaseSitters.map(sitter => {
+                    const profile = sitter.profile || {};
+                    const available = profile.is_available !== false && profile.is_available !== 0;
+                    return `<article class="admin-card"><div class="admin-card-head"><div class="admin-mini-avatar">${esc((sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2))}</div>${badge(available ? 'Tersedia' : 'Tidak tersedia')}</div><h2>${esc(sitter.name)}</h2><p class="admin-muted">${esc(sitter.email)}</p><p>${esc(profile.city || 'Lokasi belum diatur')}</p><p class="admin-muted">Rating: ${esc(profile.rating ?? '—')} · ${profile.price_per_day ? money(profile.price_per_day) + ' / hari' : 'Tarif belum diatur'}</p></article>`;
+                }).join('')
+                : '<article class="admin-card"><p class="admin-muted">Belum ada akun Pet Sitter di database.</p></article>';
+        }
+
+        if ($('#statBookings')) renderDashboard();
+    }
+
+    async function loadAdminServices() {
+        const rows = $('#servicesRows');
+        if (!rows) return;
+
+        const response = await fetch('/api/admin/services', {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Accept': 'application/json'
+            }
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || 'Gagal memuat layanan.');
+
+        const services = result.data || [];
+        rows.innerHTML = services.length
+            ? services.map(service => `<tr><td>${esc(service.name)}</td><td>${money(service.price)}</td><td>${esc(service.facilities || '—')}</td><td>${esc(service.terms || '—')}</td><td>${badge(service.is_active ? 'Aktif' : 'Nonaktif')}</td><td>—</td></tr>`).join('')
+            : tableEmpty(6, 'Belum ada layanan. Tekan “Tambah Layanan” untuk membuat layanan pertama.');
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         if (!protect()) return;
         mount();
@@ -219,7 +287,79 @@
             });
         });
 
-        if ($('#statBookings')) renderDashboard();
+        $('#ownerSearch')?.addEventListener('input', () => {
+            const rows = $('#ownersRows');
+            if (!rows) return;
+            const search = $('#ownerSearch').value.trim().toLowerCase();
+            const filtered = databaseOwners.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(search));
+            rows.innerHTML = filtered.length
+                ? filtered.map(user => `<tr><td>${esc(user.name)}</td><td>${esc(user.email)}</td><td>${badge('Aktif')}</td><td>—</td></tr>`).join('')
+                : tableEmpty(4, 'Tidak ada Pet Owner yang cocok.');
+        });
+
+        $('#addSitter')?.addEventListener('click', () => {
+            modal('Tambah Pet Sitter', [
+                { name: 'name', label: 'Nama lengkap', required: true },
+                { name: 'email', label: 'Email login', type: 'email', required: true },
+                { name: 'password', label: 'Password awal (minimal 8 karakter)', type: 'password', required: true },
+                { name: 'city', label: 'Kota', placeholder: 'Opsional' },
+                { name: 'price_per_day', label: 'Tarif per hari (Rp)', type: 'number', min: 0, placeholder: 'Opsional' }
+            ], {}, async data => {
+                const response = await fetch('/api/admin/sitters', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Gagal membuat akun Pet Sitter.');
+                }
+                await loadAdminAccounts();
+                alert(result.message || 'Akun Pet Sitter berhasil dibuat.');
+            });
+        });
+
+        $('#addService')?.addEventListener('click', () => {
+            modal('Tambah Layanan', [
+                { name: 'name', label: 'Nama layanan', required: true },
+                { name: 'price', label: 'Harga (Rp)', type: 'number', min: 0, required: true },
+                { name: 'facilities', label: 'Fasilitas' },
+                { name: 'terms', label: 'Ketentuan' }
+            ], {}, async data => {
+                const response = await fetch('/api/admin/services', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Gagal menambahkan layanan.');
+                }
+                await loadAdminServices();
+                alert(result.message || 'Layanan berhasil ditambahkan.');
+            });
+        });
+
+        loadAdminServices().catch(error => {
+            console.error('Gagal memuat layanan:', error);
+            if ($('#servicesRows')) $('#servicesRows').innerHTML = tableEmpty(6, 'Gagal memuat layanan. Pastikan migration sudah dijalankan dan login sebagai Admin.');
+        });
+
+        loadAdminAccounts().catch(error => {
+            console.error('Gagal memuat akun Admin:', error);
+            if ($('#ownersRows')) $('#ownersRows').innerHTML = tableEmpty(4, 'Gagal memuat daftar Pet Owner. Periksa token dan role akun Admin.');
+            if ($('#sittersGrid')) $('#sittersGrid').innerHTML = '<article class="admin-card"><p class="admin-muted">Gagal memuat daftar Pet Sitter. Periksa token dan role akun Admin.</p></article>';
+        });
         
     });
 
