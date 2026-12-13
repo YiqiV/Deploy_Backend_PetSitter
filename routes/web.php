@@ -15,6 +15,7 @@ Route::view('/find-sitter', 'find-sitter')->name('find-sitter');
 Route::view('/my-booking', 'my-booking')->name('bookings');
 Route::view('/messages', 'messages')->name('messages');
 Route::view('/chat-room', 'chat-room')->name('chat-room');
+Route::view('/payment', 'payment')->name('payment');
 Route::view('/my-profile', 'my-profile')->name('profile');
 
 Route::prefix('admin')->name('admin.')->group(function () {
