@@ -28,10 +28,11 @@ Route::view('/admin/payments', 'admin.dashboard')->name('admin.payments');
 Route::view('/admin/refunds', 'admin.dashboard')->name('admin.refunds');
 Route::view('/admin/reports', 'admin.dashboard')->name('admin.reports');
 
-// --- RUTE PET SITTER ---
+// RUTE PET SITTER
 Route::view('/sitter/dashboard', 'sitter.dashboard')->name('sitter.dashboard');
-Route::view('/sitter/bookings', 'sitter.dashboard')->name('sitter.bookings');
-Route::view('/sitter/schedule', 'sitter.dashboard')->name('sitter.schedule');
-Route::view('/sitter/care-notes', 'sitter.dashboard')->name('sitter.care-notes');
-Route::view('/sitter/messages', 'sitter.dashboard')->name('sitter.messages');
-Route::view('/sitter/profile', 'sitter.dashboard')->name('sitter.profile');
+Route::view('/sitter/bookings', 'sitter.bookings')->name('sitter.bookings');
+Route::view('/sitter/booking-detail', 'sitter.booking-detail')->name('sitter.booking-detail');
+Route::view('/sitter/schedule', 'sitter.schedule')->name('sitter.schedule');
+Route::view('/sitter/care-notes', 'sitter.care-notes')->name('sitter.care-notes');
+Route::view('/sitter/messages', 'sitter.messages')->name('sitter.messages');
+Route::view('/sitter/profile', 'sitter.profile')->name('sitter.profile');

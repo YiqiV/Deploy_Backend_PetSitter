@@ -1,4 +1,3 @@
-
 const user = JSON.parse(localStorage.getItem('user') || '{}');
 const token = localStorage.getItem('token');
 
@@ -9,17 +8,81 @@ if (!token) {
 const sitterName = user.name || 'Pet Sitter';
 const sitterEmail = user.email || 'sitter@petcare.id';
 
-const pets = [
-    {id:'BK-2048',pet:'Milo',kind:'Anjing',breed:'Golden Retriever',age:'2 tahun',emoji:'🐕',service:'Day Care',date:'12 Des 2026',time:'09.00 – 15.00',status:'Active',owner:'Nadia Putri',phone:'0812-3456-7890',location:'Pet Care House – Cikarang',needs:'Perlu minum setiap 2 jam. Sedang dalam masa pemulihan ringan.',notes:'Milo agak takut suara keras. Berikan waktu adaptasi sebelum bermain.'},
-    {id:'BK-2051',pet:'Luna',kind:'Kucing',breed:'Domestic Short Hair',age:'3 tahun',emoji:'🐈',service:'Drop-in Visit',date:'13 Des 2026',time:'10.00 – 11.00',status:'Upcoming',owner:'Raka Pratama',phone:'0813-2222-9012',location:'Jl. Melati No. 12, Cikarang',needs:'Porsi makan khusus, jangan berikan camilan.',notes:'Makanan tersedia di dekat area dapur.'},
-    {id:'BK-2033',pet:'Coco',kind:'Burung',breed:'Cockatiel',age:'1 tahun',emoji:'🦜',service:'Overnight Care',date:'11 Des 2026',time:'18.00 – 08.00',status:'Complete',owner:'Dina Amelia',phone:'0812-9876-1122',location:'Pet Care House – Cikarang',needs:'Hindari perubahan suhu mendadak.',notes:'Pastikan kandang tertutup saat malam.'}
-];
+// Data akan diisi dari API
+let pets = []; 
 
 let currentFilter = 'Semua';
 const $ = s => document.querySelector(s);
 const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : 'upcoming';
 const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : 'Akan Datang';
 
+// ==========================================
+// FUNGSI UNTUK MENGAMBIL DATA DARI DATABASE
+// ==========================================
+async function loadSitterData() {
+    try {
+        const res = await fetch('/api/bookings/sitter', {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/json'
+            }
+        });
+        if (res.ok) {
+            const json = await res.json();
+            // Sesuaikan data dari database ke format UI
+            pets = json.data.map(b => ({
+                id: b.id,
+                pet: b.pet ? b.pet.name : 'Hewan',
+                kind: b.pet ? b.pet.species : '-',
+                breed: b.pet ? b.pet.breed : '-',
+                age: b.pet ? b.pet.age : '-',
+                emoji: '🐾', // Emoji default karena DB biasanya ga nyimpen emoji
+                service: b.service,
+                date: b.start_date,
+                time: b.start_time + ' - ' + b.end_time,
+                status: b.status,
+                owner: b.owner ? b.owner.name : '-',
+                phone: b.owner ? b.owner.phone : '-',
+                location: 'Pet Care House',
+                needs: '-',
+                notes: b.notes || '-'
+            }));
+        }
+    } catch (e) {
+        console.error("Gagal mengambil data:", e);
+    }
+}
+
+// ==========================================
+// FUNGSI UNTUK UPDATE STATUS KE DATABASE
+// ==========================================
+async function updateStatus(id, newStatus) {
+    try {
+        const res = await fetch(`/api/bookings/${id}/status`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ status: newStatus })
+        });
+        
+        if (res.ok) {
+            // Jika berhasil, ambil data terbaru dan gambar ulang halamannya
+            await loadSitterData();
+            detail(); 
+        } else {
+            alert('Gagal memperbarui status');
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// ==========================================
+// UI & ROUTING (Sama seperti sebelumnya)
+// ==========================================
 function nav(active) {
     let items = [
         ['/sitter/dashboard', '⌂', 'Dashboard'],
@@ -65,14 +128,10 @@ function shell(active, title, sub, body) {
         </main>
     </div>`;
     
-    // LOGOUT MENGGUNAKAN API LARAVEL
     $('#logout').onclick = () => {
         fetch('/api/logout', {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json'
-            }
+            headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
         }).finally(() => {
             localStorage.removeItem('token');
             localStorage.removeItem('user');
@@ -132,7 +191,6 @@ function dashboard() {
                 <div class="panel-head"><h3>Informasi Penugasan</h3><span class="stat-icon">✦</span></div>
                 <p class="muted">Pesanan ditugaskan otomatis oleh sistem berdasarkan jadwal dan kapasitas yang tersedia.</p>
                 <div class="notice"><span>ⓘ</span><span>Anda hanya dapat melihat dan memperbarui booking yang menjadi tanggung jawab akun Anda.</span></div>
-                <div class="notice"><span>🔔</span><span><b>Pesanan baru:</b> Luna · Drop-in Visit telah masuk ke daftar tugas Anda.</span></div>
                 <a class="btn secondary" style="margin-top:14px;width:100%" href="/sitter/bookings">Lihat semua pesanan</a>
             </div>
         </section>
@@ -158,14 +216,15 @@ function bookings() {
 
 function renderBookingList() {
     let q = ($('#search')?.value || '').toLowerCase();
-    let arr = pets.filter(p => (currentFilter === 'Semua' || p.status === currentFilter) && (p.pet.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
+    let arr = pets.filter(p => (currentFilter === 'Semua' || p.status === currentFilter) && (p.pet.toLowerCase().includes(q) || String(p.id).toLowerCase().includes(q)));
     return arr.map(bookingCard).join('') || '<div class="empty">Tidak ada pesanan pada kategori ini.</div>';
 }
 function renderIntoList() { $('#booking-list').innerHTML = renderBookingList(); }
 
 function detail() {
-    let id = new URLSearchParams(location.search).get('id') || pets[0].id;
-    let b = pets.find(x => x.id === id) || pets[0];
+    let id = new URLSearchParams(location.search).get('id') || (pets.length ? pets[0].id : null);
+    let b = pets.find(x => String(x.id) === String(id)) || pets[0];
+    if (!b) return shell('/sitter/bookings', 'Detail Pesanan', 'Data tidak ditemukan', '<div class="empty">Data booking tidak ditemukan.</div>');
     
     shell('/sitter/bookings', 'Detail Pesanan', `Informasi lengkap booking ${b.id}.`, `
         <div><a class="text-link" href="/sitter/bookings">← Kembali ke daftar pesanan</a></div>
@@ -200,8 +259,9 @@ function detail() {
             </div>
         </section>
     `);
-    $('#set-active').onclick = () => { b.status = 'Active'; detail() };
-    $('#set-complete').onclick = () => { b.status = 'Complete'; detail() };
+    // Panggil fungsi update ke API
+    $('#set-active').onclick = () => updateStatus(b.id, 'Active');
+    $('#set-complete').onclick = () => updateStatus(b.id, 'Complete');
 }
 
 function schedule() {
@@ -216,8 +276,8 @@ function schedule() {
                     ${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(d => `<div class="day day-name">${d}</div>`).join('')}
                     ${Array.from({ length: 35 }, (_, i) => {
                         let n = i - 1;
-                        let event = n === 12 ? '<span class="event green">09.00 Milo · Day Care</span>' : n === 13 ? '<span class="event">10.00 Luna · Drop-in</span>' : n === 11 ? '<span class="event green">18.00 Coco · Overnight</span>' : '';
-                        return `<div class="day"><b>${n > 0 && n <= 31 ? n : ''}</b>${event}</div>`
+                        // Logika kalender sederhana
+                        return `<div class="day"><b>${n > 0 && n <= 31 ? n : ''}</b></div>`
                     }).join('')}
                 </div>
             </div>
@@ -237,16 +297,17 @@ function schedule() {
 }
 
 function careNotes() {
-    let id = new URLSearchParams(location.search).get('id') || pets.find(p => p.status === 'Active').id;
-    let b = pets.find(p => p.id === id) || pets[0];
-    
+    let id = new URLSearchParams(location.search).get('id') || (pets.length ? pets[0].id : null);
+    let b = pets.find(p => String(p.id) === String(id)) || pets[0];
+    if (!b) return;
+
     shell('/sitter/care-notes', 'Catatan Perawatan', 'Bagikan perkembangan dan kondisi hewan kepada Pet Owner.', `
         <section class="detail-grid">
             <div class="panel">
                 <div class="panel-head"><h3>Booking yang Dipilih</h3><a class="text-link" href="/sitter/bookings">Ganti booking</a></div>
                 <div class="pet-profile"><div class="pet-thumb">${b.emoji}</div><div><b>${b.pet} · ${b.service}</b><div class="muted">${b.id} · ${b.date}</div></div></div>
                 <h4 class="section-title">Riwayat Catatan</h4>
-                <div id="notes-list"><div class="notice">09.30 · Milo sudah beradaptasi dengan lingkungan. Kondisi aktif dan ceria.</div></div>
+                <div id="notes-list"><div class="notice">Belum ada catatan untuk booking ini.</div></div>
             </div>
             <div class="panel">
                 <h3>Tambah Catatan Baru</h3>
@@ -257,14 +318,13 @@ function careNotes() {
                     <div id="photo-preview"></div>
                     <button class="btn" type="submit">Kirim Catatan</button>
                 </form>
-                <div class="notice">Catatan dan foto ditujukan untuk ditampilkan pada halaman monitoring Pet Owner.</div>
             </div>
         </section>
     `);
     $('#note-photo').onchange = e => { let f = e.target.files[0]; $('#photo-preview').innerHTML = f ? `<div class="notice">📷 ${f.name}</div>` : ''; };
     $('#note-form').onsubmit = e => {
         e.preventDefault(); let text = $('#note-text').value.trim(); if (!text) return;
-        $('#notes-list').insertAdjacentHTML('afterbegin', `<div class="notice"><b>${$('#condition').value}</b><br>${text}<br><small>Baru saja · ${sitterName}</small></div>`);
+        $('#notes-list').innerHTML = `<div class="notice"><b>${$('#condition').value}</b><br>${text}<br><small>Baru saja · ${sitterName}</small></div>`;
         $('#note-form').reset(); $('#photo-preview').innerHTML = '';
     };
 }
@@ -277,8 +337,8 @@ function messages() {
                 ${pets.map((b, i) => `<div class="chat-person ${i === 0 ? 'selected' : ''}" data-chat="${i}"><div class="avatar">${b.owner[0]}</div><div><b style="font-size:12px">${b.owner}</b><div class="muted">${b.pet} · ${b.id}</div></div></div>`).join('')}
             </div>
             <div class="chat-body">
-                <div class="chat-head" id="chat-title">Nadia Putri · Booking BK-2048</div>
-                <div class="chat-messages" id="chat-messages"><div class="bubble">Halo, bagaimana kondisi Milo sekarang?</div><div class="bubble mine">Halo Kak Nadia, Milo sudah beradaptasi dan terlihat aktif. Saya akan mengirim update berikutnya setelah sesi makan.</div></div>
+                <div class="chat-head" id="chat-title">Pilih percakapan</div>
+                <div class="chat-messages" id="chat-messages"><div class="bubble">Silakan pilih kontak di sebelah kiri.</div></div>
                 <form class="chat-compose" id="chat-form"><input id="chat-input" placeholder="Tulis pesan terkait perawatan..." required><button class="btn">Kirim</button></form>
             </div>
         </section>
@@ -286,7 +346,7 @@ function messages() {
     document.querySelectorAll('[data-chat]').forEach(el => el.onclick = () => {
         document.querySelectorAll('[data-chat]').forEach(x => x.classList.remove('selected')); el.classList.add('selected');
         let b = pets[+el.dataset.chat]; $('#chat-title').textContent = b.owner + ' · Booking ' + b.id;
-        $('#chat-messages').innerHTML = `<div class="bubble">Halo, ada informasi terbaru tentang ${b.pet}?</div><div class="bubble mine">Halo Kak ${b.owner.split(' ')[0]}, saya akan memberikan update perawatan ${b.pet} melalui chat ini.</div>`;
+        $('#chat-messages').innerHTML = `<div class="bubble">Halo, ada informasi terbaru tentang ${b.pet}?</div>`;
     });
     $('#chat-form').onsubmit = e => {
         e.preventDefault(); let v = $('#chat-input').value.trim();
@@ -309,11 +369,14 @@ function profile() {
                 <div class="field"><label>Email</label><input value="${sitterEmail}" readonly></div>
                 <div class="field"><label>Role</label><input value="Pet Sitter" readonly></div>
                 <div class="field"><label>Status Akun</label><input value="Aktif" readonly></div>
-                <div class="notice">ⓘ Perubahan nama, email, dan informasi akun dilakukan melalui Admin PetCare. Pet Sitter tidak dapat mengelola akun pengguna.</div>
             </div>
         </section>
     `);
 }
+
+// ==========================================
+// INISIALISASI (JALANKAN FETCH DATA DULU)
+// ==========================================
 const path = window.location.pathname;
 const page = path.split('/').pop() || 'dashboard';
 
@@ -326,4 +389,10 @@ const routes = {
     'messages': messages,
     'profile': profile
 };
-(routes[page] || dashboard)();
+
+async function init() {
+    await loadSitterData(); // Tunggu data dari database siap
+    (routes[page] || dashboard)(); // Baru render tampilannya
+}
+
+init();
