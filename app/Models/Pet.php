@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Pet extends Model
 {
     protected $fillable = [
-        'owner_id',
+        'user_id',
         'name',
         'species',
         'breed',
@@ -30,7 +30,7 @@ class Pet extends Model
 
     public function owner(): BelongsTo
     {
-        return $this->belongTo(User::class, 'owner_id');
+        return $this->belongTo(User::class, 'user_id');
     }
 
     public function bookings()

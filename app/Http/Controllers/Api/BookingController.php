@@ -5,19 +5,36 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Booking;
+use Illuminate\Support\Facades\Auth;
 
 class BookingController extends Controller
 {
     public function index()
     {
-        $bookings = Booking::with([
-            'owner',
-            'sitter',
-            'pet',
-        ])->get();
+        $bookings = Booking::with(['owner', 'sitter', 'pet'])->latest()->get();
 
         return response()->json([
-            'sucess' => true,
+            'success' => true,
+            'data' => $bookings
+        ]);
+    }
+
+    public function sitterBookings()
+    {
+        $bookings = Auth::user()->sitterBookings()->with(['owner', 'pet'])->latest()->get();
+        
+        return response()->json([
+            'success' => true,
+            'data' => $bookings
+        ]);
+    }
+
+    public function ownerBookings()
+    {
+        $bookings = Auth::user()->bookings()->with(['sitter', 'pet'])->latest()->get();
+
+        return response()->json([
+            'success' => true,
             'data' => $bookings
         ]);
     }
@@ -25,8 +42,8 @@ class BookingController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'sitter_id' => 'required',
-            'pet_id' => 'required',
+            'sitter_id' => 'required|exists:users,id',
+            'pet_id' => 'required|exists:pets,id',
             'start_date' => 'required|date',
             'end_date' => 'required|date',
             'service' => 'required|string',
@@ -36,7 +53,7 @@ class BookingController extends Controller
         ]);
 
         $booking = Booking::create([
-            'owner_id' => auth()->id(),
+            'owner_id' => Auth::id(),
             'sitter_id' => $validated['sitter_id'],
             'pet_id' => $validated['pet_id'],
             'start_date' => $validated['start_date'],
@@ -44,7 +61,7 @@ class BookingController extends Controller
             'service' => $validated['service'],
             'start_time' => $validated['start_time'],
             'end_time' => $validated['end_time'],
-            'status' => 'pending',
+            'status' => 'Upcoming', 
             'total_price' => 0,
             'notes' => $validated['notes'] ?? null,
         ]);
@@ -56,42 +73,40 @@ class BookingController extends Controller
         ], 201);
     }
 
-    public function show($id)
+    public function updateStatus(Request $request, $id)
     {
-        $booking = Booking::with([
-            'owner',
-            'sitter',
-            'pet',
-        ])->findOrFail($id);
+        $request->validate([
+            'status' => 'required|in:Upcoming,Active,Complete,Cancelled'
+        ]);
+
+        $booking = Booking::findOrFail($id);
+        $booking->status = $request->status;
+        $booking->save();
 
         return response()->json([
             'success' => true,
+            'message' => 'Status berhasil diperbarui',
             'data' => $booking
         ]);
+    }
+
+    public function show($id)
+    {
+        $booking = Booking::with(['owner', 'sitter', 'pet'])->findOrFail($id);
+        return response()->json(['success' => true, 'data' => $booking]);
     }
 
     public function update(Request $request, $id)
     {
         $booking = Booking::findOrFail($id);
-
         $booking->update($request->all());
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Booking berhasil diperbarui',
-            'data' => $booking
-        ]);
+        return response()->json(['success' => true, 'message' => 'Booking diperbarui', 'data' => $booking]);
     }
 
-    public function destroy ($id)
+    public function destroy($id)
     {
         $booking = Booking::findOrFail($id);
-
         $booking->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Booking berhasil dihapus'
-        ]);
+        return response()->json(['success' => true, 'message' => 'Booking dihapus']);
     }
 }

@@ -75,7 +75,7 @@ class PetController extends Controller
 
     public function show(Request $request, Pet $pet)
     {
-        abort_unless($pet->owner_id === $request->user()->id, 404);
+        abort_unless($pet->user_id === $request->user()->id, 404);
 
         return response()->json([
             'data' => $this->payload($pet),
@@ -84,7 +84,7 @@ class PetController extends Controller
 
     public function destroy(Request $request, Pet $pet)
     {
-        abort_unless($pet->owner_id === $request->user()->id, 404);
+        abort_unless($pet->user_id === $request->user()->id, 404);
 
         if ($pet->photo_url) {
             Storage::disk('public')->delete($pet->photo_url);
