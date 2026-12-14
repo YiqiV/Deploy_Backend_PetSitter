@@ -43,4 +43,9 @@ class Booking extends Model
     {
         return$this->hasMany(Message::class);
     }
+
+    public function payment()
+    {
+        return $this->hasOne(Payment::class);
+    }
 }

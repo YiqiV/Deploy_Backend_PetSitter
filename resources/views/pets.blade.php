@@ -66,12 +66,12 @@
 
         <div class="field">
             <label for="newPetHealth">Health, allergies &amp; medication</label>
-            <textarea id="newPetHealth" name="health_notes" rows="3" maxlength="1000" placeholder="Write None if not applicable" required></textarea>
+            <textarea id="newPetHealth" name="health" rows="3" maxlength="1000" placeholder="Write None if not applicable" required></textarea>
         </div>
 
         <div class="field">
             <label for="newPetBehavior"> Behavior &amp; care routine </label>
-            <textarea id="newPetBehavior" name="care_routine_notes" rows="3" maxlength="1000" placeholder="Describe behavior and care routine" required></textarea>
+            <textarea id="newPetBehavior" name="behavior" rows="3" maxlength="1000" placeholder="Describe behavior and care routine" required></textarea>
         </div>
 
         <div class="field">

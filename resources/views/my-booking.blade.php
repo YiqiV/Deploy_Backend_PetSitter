@@ -127,23 +127,7 @@
 
 <script>
 (() => {
-  const sitters = [
-    {id:"s1",name:"Evan Luca",role:"Pet Care House Sitter",experience:"Pet Care House team",location:"PetCare House",rating:"5.0",reviews:0,rate:85000,service:"Pet Care House",initials:"EL",photo:"evanluca.jpe",description:"Attentive house care with supervised day and overnight routines."},
-    {id:"s2",name:"Noah Rhase",role:"Pet Care House Sitter",experience:"Pet Care House team",location:"PetCare House",rating:"5.0",reviews:0,rate:85000,service:"Pet Care House",initials:"NR",photo:"noahrhase.jpe",description:"Calm, thoughtful care with feeding, rest, and regular check-ins."},
-    {id:"s3",name:"Milan Chase",role:"Pet Care House Sitter",experience:"Pet Care House team",location:"PetCare House",rating:"5.0",reviews:0,rate:90000,service:"Pet Care House",initials:"MC",photo:"milanchase.jpe",description:"Structured care for pets staying at PetCare House."},
-    {id:"s4",name:"Sasha Reid",role:"Drop-in Visit Sitter",experience:"Drop-in care team",location:"Pet Owner's Home",rating:"5.0",reviews:0,rate:75000,service:"Drop-in Visit",initials:"SR",photo:"sashareid.jpe",description:"In-home feeding, companionship, and routine care during your visit."},
-    {id:"s5",name:"Arlo Blake",role:"Drop-in Visit Sitter",experience:"Drop-in care team",location:"Pet Owner's Home",rating:"5.0",reviews:0,rate:80000,service:"Drop-in Visit",initials:"AB",photo:"arloblake.jpe",description:"Reliable drop-in visits with attention to your pet's usual routine."},
-    {id:"s6",name:"James Park",role:"Drop-in Visit Sitter",experience:"Drop-in care team",location:"Pet Owner's Home",rating:"5.0",reviews:0,rate:85000,service:"Drop-in Visit",initials:"JP",photo:"jamespark.jpe",description:"Friendly home visits for feeding, play, and pet check-ins."}
-  ];
-  // Pet Sitter accounts created by Admin join the same automatic-assignment pool.
-  try {
-    const adminAccounts = JSON.parse(localStorage.getItem('petcareMockupAccounts') || '[]');
-    adminAccounts.filter(a => String(a.role || '').toLowerCase() === 'pet_sitter' && a.status !== 'Inactive').forEach((a,index) => {
-      if (!sitters.some(s => String(s.email||'').toLowerCase() === String(a.email||'').toLowerCase())) {
-        sitters.push({id:a.id||`admin-sitter-${index}`,name:a.name,role:`${a.service||'Drop-in Visit'} Sitter`,experience:'PetCare team',location:a.service==='Pet Care House'?'PetCare House':"Pet Owner's Home",rating:'—',reviews:0,rate:Number(a.rate||75000),service:a.service||'Drop-in Visit',initials:String(a.name||'PS').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase(),photo:'splash.png',description:'Pet Sitter terdaftar melalui Admin PetCare.',email:a.email,availability:a.availability||'Available'});
-      }
-    });
-  } catch(e) {}
+  const sitters = [];
 
   const $ = id => document.getElementById(id);
   let selectedSitter = null;
@@ -244,10 +228,7 @@
   }
 
   function findAvailableSitter(service, date, startTime, endDate, endTime) {
-    const isHouse = service === "Pet Care House" || service.startsWith("Pet Care House");
-    const candidates = sitters.filter(s => isHouse
-      ? s.service === "Pet Care House"
-      : s.service === "Drop-in Visit");
+    const candidates = sitters;
     const requestedStart = new Date(`${date}T${startTime}:00`).getTime();
     const requestedEnd = new Date(`${endDate}T${endTime}:00`).getTime();
     const occupied = sitter => bookings.some(b => {
@@ -312,7 +293,7 @@
     $("bookingList").hidden = true;
     $("bookingDetailPanel").hidden = false;
     const sitter = sitters.find(item => item.id === b.sitterId) || sitters.find(item => item.name === b.sitterName);
-    const sitterPhoto = sitter ? `../assets/${sitter.photo}` : "";
+    const sitterPhoto = sitter ? (String(sitter.photo || '').startsWith('http') ? sitter.photo : `../assets/${sitter.photo}`) : "";
     const bookingPetPhoto = resolveBookingPetPhoto(b);
     const houseBooking = String(b.service).includes("Pet Care House");
     $("bookingDetailContent").innerHTML = `
@@ -455,7 +436,7 @@
     });
   });
 
-  $("bookingForm").addEventListener("submit", event => {
+  $("bookingForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const petId = String(form.get("petName"));
@@ -534,26 +515,134 @@
     const dayRate = isHouse ? configuredRate : 0;
     const nightRate = isHouse ? configuredRate + 25000 : 0;
     const bookingAmount = isDropIn ? configuredRate * units : dayRate * dayUnits + nightRate * nightUnits;
-    const booking = {
-      id: `booking-${Date.now()}`, userId: currentUser.id || currentUser.email, userEmail: currentUser.email,
-      pet: pet.name, petId: pet.id, petPhoto: pet.photo || "", petType, petAge, petBreed, petWeight, petHealth, petBehavior,
-      sitterId: selectedSitter.id, sitterName: selectedSitter.name,
-      service, date, endDate, time, endTime: finalEndTime, duration, units, unitType, dayUnits, nightUnits, dayRate, nightRate,
-      status: "Menunggu Pembayaran", paymentStatus: "Menunggu Pembayaran", paymentExpiresAt: Date.now()+30*60*1000, createdAt:new Date().toISOString(), note: String(form.get("bookingNote") || "").trim(),
-      rate: selectedSitter.rate, amount: bookingAmount, demo: true
-    };
-    try { localStorage.setItem(PENDING_KEY, JSON.stringify(booking)); bookings.unshift(booking); saveBookings(); }
-    catch (_) { alert("Unable to save booking."); return; }
-    window.location.href = @json(url('/payment'));
+    const submitButton = event.currentTarget.querySelector('[type="submit"]');
+    submitButton.disabled = true;
+    try {
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sitter_id: selectedSitter.id,
+          pet_id: pet.id,
+          start_date: date,
+          end_date: endDate,
+          service,
+          start_time: time,
+          end_time: finalEndTime,
+          duration,
+          day_units: dayUnits,
+          night_units: nightUnits,
+          notes: String(form.get('bookingNote') || '').trim()
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+        throw new Error(validation || result.message || 'Booking gagal disimpan ke database.');
+      }
+      const booking = normalizeBooking(result.data);
+      booking.paymentExpiresAt = Date.now() + 30 * 60 * 1000;
+      bookings.unshift(booking);
+      saveBookings();
+      localStorage.setItem(PENDING_KEY, JSON.stringify(booking));
+      window.location.href = @json(url('/payment'));
+    } catch (error) {
+      alert(error.message || 'Booking gagal disimpan. Coba lagi.');
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 
   const bookingUser = currentUser;
   const bookingEmail = String(bookingUser && bookingUser.email || "").trim().toLowerCase();
   const bookingSuffix = String(bookingUser && bookingUser.id || bookingEmail || "guest").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const PETS_KEY = `petcarePets_${bookingSuffix}`;
+  const apiHeaders = () => ({
+    'Accept': 'application/json',
+    'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+  });
   function getPets() {
     try { const saved = localStorage.getItem(PETS_KEY); return saved === null ? [] : (JSON.parse(saved) || []); }
     catch (_) { return []; }
+  }
+  function normalizeBooking(record) {
+    const pet = record.pet || {};
+    const sitter = record.sitter || {};
+    const payment = record.payment || {};
+    const dateOnly = value => String(value || '').slice(0, 10);
+    const timeOnly = value => String(value || '').includes('T') ? String(value).slice(11, 16) : String(value || '').slice(0, 5);
+    const startDate = dateOnly(record.start_date);
+    const endDate = dateOnly(record.end_date);
+    const startTime = timeOnly(record.start_time);
+    const endTime = timeOnly(record.end_time);
+    const durationMinutes = Math.max(0, timeToMinutes(endTime) - timeToMinutes(startTime));
+    const houseUnits = String(record.service || '').toLowerCase().includes('pet care house')
+      ? calculateHouseUnits(startDate, startTime, endDate, endTime)
+      : { dayUnits: 0, nightUnits: 0 };
+    const duration = houseUnits.dayUnits + houseUnits.nightUnits || Math.max(1, Math.round(durationMinutes / 60));
+    const createdAt = record.created_at || new Date().toISOString();
+    const rawPaymentStatus = String(payment.status || 'Menunggu Pembayaran');
+    const paymentStatus = /^pending$/i.test(rawPaymentStatus)
+      ? 'Menunggu Pembayaran'
+      : /^paid$/i.test(rawPaymentStatus) ? 'Paid (Demo)' : rawPaymentStatus;
+    return {
+      id: String(record.id), userId: record.owner_id, userEmail: currentUser.email,
+      pet: pet.name || 'Pet', petId: record.pet_id, petPhoto: pet.photo_url || '',
+      petType: pet.type || pet.species || '', petAge: pet.age || '', petBreed: pet.breed || '',
+      petWeight: pet.weight || '', petHealth: pet.health || '', petBehavior: pet.behavior || '',
+      sitterId: String(record.sitter_id), sitterName: sitter.name || 'Pet Sitter',
+      service: record.service, date: startDate, endDate, time: startTime, endTime,
+      duration, unitType: String(record.service || '').toLowerCase().includes('pet care house') ? 'day + night' : 'hour',
+      dayUnits: houseUnits.dayUnits, nightUnits: houseUnits.nightUnits,
+      status: record.status || 'Upcoming', paymentStatus,
+      paymentMethod: payment.method || '', paymentProvider: payment.gateway_response?.provider || '',
+      paymentId: payment.id || null, paymentExpiresAt: new Date(new Date(createdAt).getTime() + 30 * 60 * 1000).getTime(),
+      createdAt, note: record.notes || '', amount: Number(record.total_price || payment.amount || 0),
+      rate: Number(record.total_price || 0), demo: true
+    };
+  }
+  async function syncPetsFromDatabase() {
+    if (!localStorage.getItem('token')) return;
+    try {
+      const response = await fetch('/api/pets', { headers: apiHeaders() });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.data)) return;
+      const pets = result.data.map(pet => ({
+        ...pet,
+        type: pet.type || pet.species || '',
+        photo: pet.photo_url || pet.photo || ''
+      }));
+      localStorage.setItem(PETS_KEY, JSON.stringify(pets));
+      populatePetPicker();
+    } catch (_) {}
+  }
+  async function syncSittersFromDatabase() {
+    if (!localStorage.getItem('token')) return;
+    try {
+      const response = await fetch('/api/sitters/available', { headers: apiHeaders() });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.data)) return;
+      sitters.splice(0, sitters.length, ...result.data.map(sitter => ({
+        id: String(sitter.id), name: sitter.name, role: 'Pet Sitter',
+        experience: 'PetCare team', location: sitter.city || 'PetCare',
+        rating: String(sitter.rating ?? '—'), reviews: 0,
+        rate: Number(sitter.price_per_day || 75000), service: 'Both',
+        initials: String(sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(),
+        photo: sitter.photo_url || '', description: sitter.bio || 'Pet Sitter PetCare yang tersedia.'
+      })));
+      updatePricePreview();
+    } catch (_) {}
+  }
+  async function syncBookingsFromDatabase() {
+    if (!localStorage.getItem('token')) return;
+    try {
+      const response = await fetch('/api/bookings/owner', { headers: apiHeaders() });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.data)) return;
+      bookings = result.data.map(normalizeBooking);
+      saveBookings();
+      renderBookings();
+    } catch (_) {}
   }
   function populatePetPicker() {
     const select = $("petName");
@@ -732,11 +821,14 @@
   const requestedSection = location.hash === "#bookings" ? "bookings" : "bookingForm";
   $("bookingDate").min = todayISO();
   populatePetPicker();
+  const initialBookButton = $("bookingForm").querySelector('[type="submit"]');
+  initialBookButton.disabled = true;
   if ($("bookingEndDate") && !$("bookingEndDate").value) { const next=new Date(); next.setDate(next.getDate()+1); $("bookingEndDate").value=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}-${String(next.getDate()).padStart(2,"0")}`; }
   updateTimeOptions();
   renderBookings();
   showPage(requestedSection);
-  syncServiceCatalog();
+  Promise.all([syncPetsFromDatabase(), syncSittersFromDatabase(), syncBookingsFromDatabase(), syncServiceCatalog()])
+    .finally(() => { initialBookButton.disabled = false; });
 })();
 </script>
 <script src="../js/petcare-language.js"></script>

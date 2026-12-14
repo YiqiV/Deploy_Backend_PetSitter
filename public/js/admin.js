@@ -21,6 +21,7 @@
     };
     let databaseOwners = [];
     let databaseSitters = [];
+    let databaseBookings = [];
     let databaseScheduleBookings = null;
     let databaseServices = [];
     let paymentRowsCache = [];
@@ -42,14 +43,19 @@
     function saveAccounts(a) { write(KEYS.accounts, a); write(KEYS.legacy, a) }
     
     function bookings() {
-        let out = [];
+        const byId = new Map(databaseBookings.map(booking => [String(booking.id), booking]));
         for (let i = 0; i < localStorage.length; i++) {
             let k = localStorage.key(i);
             if (k?.startsWith('petcareBookings_')) {
-                read(k).forEach(b => out.push({ ...b, _key: k }));
+                read(k).forEach(b => {
+                    const id = String(b?.id ?? '');
+                    // Database records are authoritative when the same booking is
+                    // also still present in this browser's legacy cache.
+                    if (!byId.has(id)) byId.set(id, { ...b, _key: k });
+                });
             }
         }
-        return out.sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+        return [...byId.values()].sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
     }
 
     function bstatus(b) {
@@ -58,6 +64,36 @@
         if (b.status === 'Completed') return 'Completed';
         let start = new Date(`${b.date}T${b.time || '07:00'}:00`), end = new Date(`${b.endDate || b.date}T${b.endTime || b.time || '19:00'}:00`), now = new Date();
         return now >= end ? 'Completed' : now >= start ? 'Active' : 'Upcoming';
+    }
+
+    async function loadDatabaseBookings() {
+        const response = await fetch('/api/bookings', {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Accept': 'application/json'
+            }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Booking database gagal dimuat.');
+        databaseBookings = (result.data || []).map(record => {
+            const startDate = String(record.start_date || '').slice(0, 10);
+            const endDate = String(record.end_date || '').slice(0, 10);
+            const startTime = String(record.start_time || '').slice(0, 5);
+            const endTime = String(record.end_time || '').slice(0, 5);
+            const payment = record.payment || {};
+            return {
+                id: String(record.id), date: startDate, endDate, time: startTime, endTime,
+                createdAt: record.created_at, pet: record.pet?.name || '—',
+                sitterName: record.sitter?.name || '—', userId: record.owner?.email || record.owner_id,
+                service: record.service, status: record.status || 'Upcoming',
+                paymentStatus: payment.status || 'Menunggu Pembayaran',
+                paymentMethod: payment.method || '', amount: Number(record.total_price || payment.amount || 0),
+                _database: true
+            };
+        });
+        renderBookingRows();
+        renderDashboard();
+        renderReports();
     }
 
     function sitters() { return accounts().filter(a => String(a.role || '').toLowerCase() === 'pet_sitter'); }
@@ -625,6 +661,10 @@
         renderBookingRows();
         $('#bookingSearch')?.addEventListener('input', renderBookingRows);
         $('#bookingFilter')?.addEventListener('change', renderBookingRows);
+        loadDatabaseBookings().catch(error => {
+            console.error('Gagal memuat booking dari database:', error);
+            if ($('#bookingsRows')) $('#bookingsRows').innerHTML = tableEmpty(7, esc(error.message));
+        });
 
         $('#capacityForm')?.addEventListener('submit', async event => {
             event.preventDefault();
