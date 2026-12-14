@@ -33,6 +33,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($userRole === 'pet_owner' && !$user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['Akun Pet Owner ini dinonaktifkan. Hubungi Admin PetCare.'],
+            ]);
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([

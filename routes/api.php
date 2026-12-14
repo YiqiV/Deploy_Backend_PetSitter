@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AdminServiceController;
+use App\Http\Controllers\Api\AdminScheduleController;
+use App\Http\Controllers\Api\AdminPaymentController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\MessageController;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [RegisterController::class, 'register']);
+Route::get('/services', [AdminServiceController::class, 'publicIndex']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', fn (Request $request) => $request->user());
@@ -28,11 +31,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin/users', [AdminUserController::class, 'owners']);
+        Route::put('/admin/owners/{user}/status', [AdminUserController::class, 'updateOwnerStatus']);
         Route::get('/admin/sitters', [AdminUserController::class, 'sitters']);
         Route::post('/admin/sitters', [AdminUserController::class, 'storeSitter']);
         Route::put('/admin/sitters/{user}', [AdminUserController::class, 'updateSitter']);
+        Route::delete('/admin/sitters/{user}', [AdminUserController::class, 'destroySitter']);
         Route::get('/admin/services', [AdminServiceController::class, 'index']);
         Route::post('/admin/services', [AdminServiceController::class, 'store']);
+        Route::put('/admin/services/{service}', [AdminServiceController::class, 'update']);
+        Route::delete('/admin/services/{service}', [AdminServiceController::class, 'destroy']);
+        Route::get('/admin/payments', [AdminPaymentController::class, 'index']);
+        Route::get('/admin/schedule', [AdminScheduleController::class, 'index']);
+        Route::get('/admin/settings/house-capacity', [AdminScheduleController::class, 'capacity']);
+        Route::put('/admin/settings/house-capacity', [AdminScheduleController::class, 'updateCapacity']);
         Route::get('/bookings', [BookingController::class, 'index']);
     });
 

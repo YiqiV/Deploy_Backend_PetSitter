@@ -14,7 +14,7 @@ class ProfileController extends Controller
             'email' => $user->email,
             'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
             'pets_count' => $user->pets()->count(),
-            'bookings_count' => 0,      // ganti setelah modul booking jadi
+            'bookings_count' => $user->bookings()->count(),
             'active_chats_count' => 0,  // ganti setelah modul chat jadi
         ];
     }

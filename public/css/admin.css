@@ -12,3 +12,9 @@
 @media(max-width:560px){.admin-dialog-form .admin-form-grid{grid-template-columns:1fr}}
 .admin-dialog-form .admin-field-wide{grid-column:1/-1}.admin-dialog-form .admin-form-grid input,.admin-dialog-form .admin-form-grid select{height:46px}.admin-dialog-form .admin-form-grid textarea{min-height:104px;resize:vertical}.admin-dialog-form .admin-form-grid input:focus,.admin-dialog-form .admin-form-grid select:focus,.admin-dialog-form .admin-form-grid textarea:focus{outline:none;border-color:var(--a-blue);box-shadow:0 0 0 3px rgba(31,111,229,.12)}
 .admin-dialog-form .admin-upload-preview{display:block;width:72px;height:72px;margin-top:8px;object-fit:cover;border-radius:14px;border:1px solid var(--a-line)}.admin-sitter-photo{width:44px;height:44px;object-fit:cover;border-radius:13px;border:1px solid var(--a-line)}
+.admin-sitter-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:start}
+.admin-table .admin-actions{margin:0;flex-wrap:nowrap}
+@media(max-width:1240px){.admin-topbar{gap:12px;padding:0 16px}.admin-nav{min-width:0;overflow-x:auto;scrollbar-width:thin}.admin-nav a{padding:9px 9px}}
+@media(max-width:560px){.admin-table .admin-actions{flex-wrap:wrap}.admin-table .admin-actions>*{flex:1}}
+.owner-search-input{width:min(100%,420px);min-width:min(100%,280px)}
+@media(max-width:720px){.owner-search-input{width:100%;min-width:0}}

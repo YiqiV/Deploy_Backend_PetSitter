@@ -91,7 +91,19 @@
       avatarFallback.hidden = false;
     }
     $('petCount').textContent = user.pets_count ?? 0;
-    $('bookingCount').textContent = user.bookings_count ?? 0;
+    // Booking checkout masih menyimpan booking demo di localStorage. Pakai data
+    // database jika sudah ada; kalau belum, tampilkan jumlah milik akun aktif.
+    const databaseBookingCount = Number(user.bookings_count ?? 0);
+    let localBookingCount = 0;
+    try {
+      const currentUser = JSON.parse(localStorage.getItem('petcareMockupCurrentUser') || 'null');
+      if (currentUser?.email) {
+        const suffix = String(currentUser.id || currentUser.email).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+        const savedBookings = JSON.parse(localStorage.getItem(`petcareBookings_${suffix}`) || '[]');
+        localBookingCount = Array.isArray(savedBookings) ? savedBookings.length : 0;
+      }
+    } catch (_) {}
+    $('bookingCount').textContent = databaseBookingCount || localBookingCount;
     $('activeChatCount').textContent = user.active_chats_count ?? 0;
   }
 

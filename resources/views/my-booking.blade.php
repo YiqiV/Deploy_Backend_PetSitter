@@ -118,11 +118,11 @@
   </main>
 
   <nav class="bottom-nav">
-    <a href="home.html"><span class="navicon">⌂</span>Home</a>
-    <a class="active" href="my-booking.html#bookings"><span class="navicon">▣</span>Booking</a>
-    <a href="pets.html"><span class="navicon">🐾</span>My Pets</a>
-    <a href="messages.html"><span class="navicon">✉</span>Message</a>
-    <a href="my-profile.html"><span class="navicon">♙</span>Profile</a>
+    <a href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
+    <a class="active" href="{{ url('/my-booking#bookings') }}"><span class="navicon">▣</span>Booking</a>
+    <a href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>
+    <a href="{{ url('/messages') }}"><span class="navicon">✉</span>Message</a>
+    <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
   </nav>
 
 <script>
@@ -149,8 +149,9 @@
   let selectedSitter = null;
   let activeFilter = "All";
   let currentStatus = "Upcoming";
+  let serviceCatalog = [];
   const currentUser = (() => { try { return JSON.parse(localStorage.getItem("petcareMockupCurrentUser") || "null"); } catch (_) { return null; } })();
-  if (!currentUser || !currentUser.email) { window.location.replace("login.html"); return; }
+  if (!currentUser || !currentUser.email) { window.location.replace(@json(url('/login'))); return; }
   const userSuffix = String(currentUser.id || currentUser.email).toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const BOOKINGS_KEY = `petcareBookings_${userSuffix}`;
   const PENDING_KEY = `petcarePendingBooking_${userSuffix}`;
@@ -171,6 +172,15 @@
   function todayISO() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+
+  function isHouseService(service) {
+    return String(service || '').toLowerCase().includes('pet care house');
+  }
+
+  function configuredServicePrice(service, fallback) {
+    const configured = serviceCatalog.find(item => item.name === service);
+    return Number(configured?.price) || Number(fallback) || 0;
   }
 
   function statusOf(booking) {
@@ -274,7 +284,7 @@
           <p class="date">${formatDate(b.date)}</p>
           <p class="time"><span class="time-icon">◷</span> ${formatTime(b.time)} – ${formatTime(b.endTime)} · ${b.duration} ${b.unitType || "hour"}${Number(b.duration) > 1 ? "s" : ""}</p>
           <p class="booking-amount">${formatRupiah(b.amount || 0)}</p>
-          ${statusOf(b)==="Menunggu Pembayaran"?`<a class="details-button" href="payment.html">Lanjutkan Pembayaran →</a>`:''}
+          ${statusOf(b)==="Menunggu Pembayaran"?`<a class="details-button" href="{{ url('/payment') }}">Lanjutkan Pembayaran →</a>`:''}
           <button class="details-button" type="button" data-booking="${escapeHTML(b.id)}">View Details →</button>
         </div>
       </article>
@@ -295,7 +305,7 @@
     const bookingPetPhoto = resolveBookingPetPhoto(b);
     const houseBooking = String(b.service).includes("Pet Care House");
     $("bookingDetailContent").innerHTML = `
-      <section class="assigned-sitter-card"><div class="assigned-sitter-head"><img class="assigned-sitter-photo" src="${sitterPhoto}" alt="${escapeHTML(b.sitterName || "Pet Sitter")}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="assigned-sitter-fallback" style="display:none">${escapeHTML(sitter ? sitter.initials : "PS")}</span><div><small>YOUR ASSIGNED PET SITTER</small><h3>${escapeHTML(b.sitterName || "Pet Sitter")}</h3><p>${escapeHTML(sitter ? sitter.role : "Pet Care Team")}</p></div></div><p class="sitter-bio">${escapeHTML(sitter ? sitter.description : "Your sitter is assigned based on service and schedule availability.")}</p><div class="sitter-actions"><a class="secondary-button sitter-profile-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}">View Sitter Profile</a><a class="primary-button sitter-message-link" href="chat-room.html?booking=${encodeURIComponent(b.id)}" ${statusOf(b) !== "Active" ? 'aria-disabled="true" class="disabled-link"' : ""}>Message Sitter</a>${houseBooking ? `<a class="secondary-button cctv-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}#cctv">CCTV Link</a>` : ""}</div></section>
+      <section class="assigned-sitter-card"><div class="assigned-sitter-head"><img class="assigned-sitter-photo" src="${sitterPhoto}" alt="${escapeHTML(b.sitterName || "Pet Sitter")}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="assigned-sitter-fallback" style="display:none">${escapeHTML(sitter ? sitter.initials : "PS")}</span><div><small>YOUR ASSIGNED PET SITTER</small><h3>${escapeHTML(b.sitterName || "Pet Sitter")}</h3><p>${escapeHTML(sitter ? sitter.role : "Pet Care Team")}</p></div></div><p class="sitter-bio">${escapeHTML(sitter ? sitter.description : "Your sitter is assigned based on service and schedule availability.")}</p><div class="sitter-actions"><a class="secondary-button sitter-profile-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}">View Sitter Profile</a><a class="primary-button sitter-message-link" href="{{ url('/chat-room') }}?booking=${encodeURIComponent(b.id)}" ${statusOf(b) !== "Active" ? 'aria-disabled="true" class="disabled-link"' : ""}>Message Sitter</a>${houseBooking ? `<a class="secondary-button cctv-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}#cctv">CCTV Link</a>` : ""}</div></section>
       ${bookingPetPhoto ? `<div class="booking-detail-pet-photo"><img src="${escapeHTML(bookingPetPhoto)}" alt="${escapeHTML(b.pet)}"></div>` : ""}
       <div class="detail-item"><span>Pet Name</span><strong>${escapeHTML(b.pet)}</strong></div>
       <div class="detail-item"><span>Pet Type</span><strong>${escapeHTML(b.petType || "—")}</strong></div>
@@ -315,7 +325,7 @@
       <div class="detail-item"><span>Status</span><strong>${statusOf(b)}</strong></div>
       <div class="detail-item"><span>Payment</span><strong>${escapeHTML(b.paymentMethod ? `${b.paymentMethod}${b.paymentProvider ? " · " + b.paymentProvider : ""}` : "Not recorded")}</strong></div>
       <div class="detail-item"><span>Payment Status</span><strong>${escapeHTML(b.paymentStatus || "—")}</strong></div>
-      ${statusOf(b)==="Menunggu Pembayaran"?`<a class="primary-button" href="payment.html">Lanjutkan Pembayaran</a>`:''}
+      ${statusOf(b)==="Menunggu Pembayaran"?`<a class="primary-button" href="{{ url('/payment') }}">Lanjutkan Pembayaran</a>`:''}
       <div class="detail-item"><span>Notes</span><strong>${escapeHTML(b.note || "No additional notes.")}</strong></div>
     `;
     renderRatingSection(b);
@@ -342,7 +352,8 @@
     const section = $("refundSection"), form = $("refundForm"), notice = $("refundSubmittedNotice");
     const upcoming = statusOf(b) === "Upcoming";
     const paid = /paid/i.test(String(b.paymentStatus || ""));
-    const canRequest = upcoming && paid && Date.now() <= refundCutoff(b) && !b.refundRequest;
+    const rejected = b.refundRequest?.status === "Refund Rejected";
+    const canRequest = upcoming && paid && Date.now() <= refundCutoff(b) && (!b.refundRequest || rejected);
     section.hidden = !(upcoming && paid || b.refundRequest);
     const toggle = $("refundToggle");
     if (toggle) toggle.hidden = !canRequest;
@@ -351,8 +362,8 @@
     notice.hidden = !b.refundRequest;
     if (b.refundRequest) {
       const refundStatus = b.refundRequest.status || "Refund In Progress";
-      const refundMessage = refundStatus === "Refund Returned" ? "The refund has been returned. This booking is now Cancelled." : refundStatus === "Refund Approved" ? "Admin approved your refund. The transfer is being processed; this booking remains on hold." : "Your booking is on hold while the admin reviews the refund request. The service will not start while the refund is in progress.";
-      notice.innerHTML = `<strong>${escapeHTML(refundStatus === "Refund Returned" ? "Refund Returned · Booking Cancelled" : refundStatus)}</strong><p>${refundMessage}</p><p>Refund processing: up to 1×24 hours after admin approval.</p>${refundStatus === "Refund In Progress" && Date.now() <= refundCutoff(b) ? `<button type="button" class="secondary-button" id="keepBookingButton">Keep This Booking</button>` : ""}`;
+      const refundMessage = refundStatus === "Refund Returned" ? "The refund has been returned. This booking is now Cancelled." : refundStatus === "Refund Approved" ? "Admin approved your refund. The transfer is being processed; this booking remains on hold." : refundStatus === "Refund Rejected" ? "Admin rejected this refund request. Your booking remains active; you may submit a new request while the refund window is open." : "Your booking is on hold while the admin reviews the refund request. The service will not start while the refund is in progress.";
+      notice.innerHTML = `<strong>${escapeHTML(refundStatus === "Refund Returned" ? "Refund Returned · Booking Cancelled" : refundStatus)}</strong><p>${refundMessage}</p>${refundStatus === "Refund Rejected" ? "" : "<p>Refund processing: up to 1×24 hours after admin approval.</p>"}${refundStatus === "Refund In Progress" && Date.now() <= refundCutoff(b) ? `<button type="button" class="secondary-button" id="keepBookingButton">Keep This Booking</button>` : ""}`;
       const keep = document.getElementById("keepBookingButton"); if (keep) keep.onclick = () => { if (Date.now() > refundCutoff(b)) { alert("The booking can no longer be resumed because the refund window has closed."); return; } if (!confirm("Cancel the refund request and continue with this booking?")) return; b.refundRequest = null; b.status = "Upcoming"; saveBookings(); renderRefundSection(b); renderBookings(); openBookingDetails(b.id); };
     } else if (upcoming && paid && Date.now() > refundCutoff(b)) {
       notice.hidden = false;
@@ -447,13 +458,14 @@
     const service = String(form.get("serviceType"));
     const date = String(form.get("bookingDate"));
     const time = String(form.get("bookingTime"));
-    const isDropIn = service === "Drop-in Visit";
+    const isHouse = isHouseService(service);
+    const isDropIn = !isHouse;
     const endDate = isDropIn ? date : String(form.get("bookingEndDate") || "");
     const endTime = isDropIn ? "" : String(form.get("bookingEndTime") || "");
     let units = 1;
     let duration = 1;
     let finalEndTime = endTime;
-    if (!getPets().length) { alert("You must add at least one pet profile before making a booking. Add your pet in My Pets."); window.location.href="pets.html"; return; }
+    if (!getPets().length) { alert("You must add at least one pet profile before making a booking. Add your pet in My Pets."); window.location.href=@json(url('/pets')); return; }
     if (!pet) { alert("Please choose the pet for this service."); return; }
     if (!petType || !petAge || !petBreed || !petWeight || !petHealth || !petBehavior) { alert("Please complete all required pet details. Enter None if there are no allergies or special care needs."); return; }
     if (date < todayISO()) { alert("Please choose today or a future date."); return; }
@@ -478,7 +490,7 @@
       const start = new Date(`${date}T00:00:00`);
       const end = new Date(`${endDate}T00:00:00`);
       const dateDifference = Math.round((end - start) / 86400000);
-      if (service === "Pet Care House") {
+      if (isHouse) {
         const checkOut = new Date(`${endDate}T${endTime}:00`);
         if (dateDifference < 0 || checkOut <= serviceStart) { alert("Check-out must be after check-in. For an overnight stay, choose the following date and a morning check-out time."); return; }
         const stayUnits = calculateHouseUnits(date,time,endDate,endTime);
@@ -490,7 +502,7 @@
       }
       duration = units;
     }
-    if (service === "Pet Care House") {
+    if (isHouse) {
       const capacity = (() => { try { return Number(JSON.parse(localStorage.getItem('petcareHouseCapacity') || '{"total":12}').total || 12); } catch(e) { return 12; } })();
       let houseBookings = 0;
       for (let i=0;i<localStorage.length;i++) { const key=localStorage.key(i); if(key && key.startsWith('petcareBookings_')) { try { houseBookings += JSON.parse(localStorage.getItem(key)||'[]').filter(b => { if(!String(b.service||'').includes('Pet Care House') || ['Cancelled','Expired','Refund Returned'].includes(b.status) || b.paymentStatus === 'Expired') return false; const bs=new Date(`${b.date}T${b.time||'07:00'}:00`).getTime(), be=new Date(`${b.endDate||b.date}T${b.endTime||'19:00'}:00`).getTime(), rs=new Date(`${date}T${time}:00`).getTime(), re=new Date(`${endDate||date}T${finalEndTime||'19:00'}:00`).getTime(); return rs < be && re > bs; }).length; } catch(e) {} } }
@@ -503,13 +515,14 @@
       const reason=service==="Pet Care House"?"Pet Care House is at full capacity for the selected schedule.":"All pet sitters are busy at the selected time.";
       alert(`${reason} Please choose another schedule.${suggestions.length?" Suggested alternative: "+suggestions[0]:" Try another date or time."}`); return;
     }
-    const unitType = isDropIn ? "hour" : service === "Pet Care House" ? "day + night" : "night";
+    const unitType = isDropIn ? "hour" : "day + night";
     const stayUnits = isDropIn ? {dayUnits:0,nightUnits:0} : calculateHouseUnits(date,time,endDate,finalEndTime);
     const dayUnits = stayUnits.dayUnits;
     const nightUnits = stayUnits.nightUnits;
-    const dayRate = service === "Pet Care House" ? selectedSitter.rate : 0;
-    const nightRate = service === "Pet Care House" ? selectedSitter.rate + 25000 : 0;
-    const bookingAmount = isDropIn ? selectedSitter.rate * units : service === "Pet Care House" ? dayRate * dayUnits + nightRate * nightUnits : selectedSitter.rate * units;
+    const configuredRate = configuredServicePrice(service, selectedSitter.rate);
+    const dayRate = isHouse ? configuredRate : 0;
+    const nightRate = isHouse ? configuredRate + 25000 : 0;
+    const bookingAmount = isDropIn ? configuredRate * units : dayRate * dayUnits + nightRate * nightUnits;
     const booking = {
       id: `booking-${Date.now()}`, userId: currentUser.id || currentUser.email, userEmail: currentUser.email,
       pet: pet.name, petId: pet.id, petPhoto: pet.photo || "", petType, petAge, petBreed, petWeight, petHealth, petBehavior,
@@ -520,7 +533,7 @@
     };
     try { localStorage.setItem(PENDING_KEY, JSON.stringify(booking)); bookings.unshift(booking); saveBookings(); }
     catch (_) { alert("Unable to save booking."); return; }
-    window.location.href = "payment.html";
+    window.location.href = @json(url('/payment'));
   });
 
   const bookingUser = (() => { try { return JSON.parse(localStorage.getItem("petcareMockupCurrentUser") || localStorage.getItem("petcareCurrentUser") || "null"); } catch (_) { return null; } })();
@@ -569,8 +582,8 @@
   }
   function updateTimeOptions() {
     const service = $("serviceType").value;
-    const isDropIn = service === "Drop-in Visit";
-    const isHouse = service === "Pet Care House";
+    const isHouse = isHouseService(service);
+    const isDropIn = !isHouse;
     const isOvernight = isHouse;
     $("checkoutDateGroup").hidden = isDropIn;
     $("checkoutTimeGroup").hidden = isDropIn;
@@ -606,7 +619,7 @@
     durationSelect.innerHTML = Array.from({length: Math.max(0, maxDuration)}, (_, i) => `<option value="${i + 1}">${i + 1} hour${i ? "s" : ""}</option>`).join("");
     durationSelect.value = maxDuration ? String(Math.min(oldDuration, maxDuration)) : "";
     $("serviceHelp").textContent = isDropIn
-      ? "Drop-in Visit: 1–5 hours at the owner's home. Start between 7 AM and 6 PM; service must finish by 7 PM."
+      ? `${service || 'Drop-in Visit'}: 1–5 hours at the owner's home. Start between 7 AM and 6 PM; service must finish by 7 PM.`
       : "Pet Care House: daily care plus overnight stay when your booking spans nights. Check-in and check-out between 7 AM and 7 PM. Charged per care day and per night.";
     $("timeHelp").textContent = isToday ? "Operating hours: 7 AM–7 PM. Same-day bookings require at least 2 hours' notice." : "Operating hours: 7 AM–7 PM. Book at least 2 hours before service.";
     $("bookingEndDate").min = selectedDate;
@@ -615,10 +628,12 @@
   }
   function updatePricePreview() {
     const service = $("serviceType").value;
+    const isHouse = isHouseService(service);
+    const isDropIn = !isHouse;
     const startTime = $("bookingTime").value || "07:00";
     const endTime = $("bookingEndTime").value || "19:00";
     let units = 1, summary = "", endText = "";
-    if (service === "Drop-in Visit") {
+    if (isDropIn) {
       units = Number($("bookingDuration").value) || 1;
       summary = `Duration: ${units} hour${units > 1 ? "s" : ""}`;
       endText = `Ends at ${formatTime(minutesToTime(timeToMinutes(startTime) + units * 60))}`;
@@ -636,29 +651,48 @@
       } else { units = 0; summary = "Choose check-out date"; endText = "Select your booking dates"; }
     }
     const startDate = $("bookingDate").value || todayISO();
-    const previewEndDate = service === "Drop-in Visit" ? startDate : ($("bookingEndDate").value || startDate);
-    const previewEndTime = service === "Drop-in Visit"
+    const previewEndDate = isDropIn ? startDate : ($("bookingEndDate").value || startDate);
+    const previewEndTime = isDropIn
       ? minutesToTime(timeToMinutes(startTime) + (Number($("bookingDuration").value) || 1) * 60)
       : ($("bookingEndTime").value || "19:00");
     selectedSitter = $("bookingTime").value
       ? findAvailableSitter(service, startDate, startTime, previewEndDate, previewEndTime)
       : null;
-    const matchingSitters = sitters.filter(s => service.startsWith("Pet Care House") ? s.service === "Pet Care House" : s.service === "Drop-in Visit");
-    const dayRate = selectedSitter ? selectedSitter.rate : (matchingSitters.length ? Math.min(...matchingSitters.map(s => s.rate)) : 85000);
+    const matchingSitters = sitters.filter(s => isHouse ? s.service === "Pet Care House" : s.service === "Drop-in Visit");
+    const baseRate = selectedSitter ? selectedSitter.rate : (matchingSitters.length ? Math.min(...matchingSitters.map(s => s.rate)) : 85000);
+    const dayRate = configuredServicePrice(service, baseRate);
     const nightRate = dayRate + 25000;
     const startDateValue = $("bookingDate").value;
     const endDateValue = $("bookingEndDate").value || startDateValue;
     const diffDays = Math.max(0, Math.round((new Date(`${endDateValue}T00:00:00`) - new Date(`${startDateValue}T00:00:00`)) / 86400000));
-    const stayUnits = service === "Pet Care House" ? calculateHouseUnits(startDateValue, startTime, endDateValue, endTime) : {dayUnits:0,nightUnits:0};
-    const amount = service === "Drop-in Visit" ? (selectedSitter ? selectedSitter.rate : 75000) * Math.max(0, units) : service === "Pet Care House" ? dayRate * stayUnits.dayUnits + nightRate * stayUnits.nightUnits : dayRate * Math.max(0, units);
+    const stayUnits = isHouse ? calculateHouseUnits(startDateValue, startTime, endDateValue, endTime) : {dayUnits:0,nightUnits:0};
+    const amount = isDropIn ? dayRate * Math.max(0, units) : dayRate * stayUnits.dayUnits + nightRate * stayUnits.nightUnits;
     $("durationSummary").textContent = summary;
     $("bookingPricePreview").textContent = formatRupiah(amount);
     $("endTimePreview").textContent = $("bookingTime").value && !selectedSitter
       ? "No sitter available for this schedule"
-      : service === "Pet Care House" ? `${formatRupiah(dayRate)} / day + ${formatRupiah(nightRate)} / night · ${endText}` : endText;
+      : isHouse ? `${formatRupiah(dayRate)} / day + ${formatRupiah(nightRate)} / night · ${endText}` : endText;
   }
 
-  $("serviceType").addEventListener("change", () => { if ($("serviceType").value === "Pet Care House" && $("bookingEndDate").value <= $("bookingDate").value) { const next=new Date(`${$("bookingDate").value||todayISO()}T00:00:00`); next.setDate(next.getDate()+1); $("bookingEndDate").value=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}-${String(next.getDate()).padStart(2,"0")}`; } updateTimeOptions(); });
+  async function syncServiceCatalog() {
+    try {
+      const response = await fetch('/api/services', { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) return;
+      const result = await response.json();
+      const services = Array.isArray(result.data) ? result.data : [];
+      if (!services.length) return;
+      serviceCatalog = services;
+      const select = $('serviceType');
+      const selected = new URLSearchParams(location.search).get('service') || select.value;
+      select.innerHTML = services.map(service => `<option value="${escapeHTML(service.name)}">${escapeHTML(service.name)}</option>`).join('');
+      select.value = services.some(service => service.name === selected) ? selected : services[0].name;
+      updateTimeOptions();
+    } catch (_) {
+      // Keep built-in options available if the service catalog is unreachable.
+    }
+  }
+
+  $("serviceType").addEventListener("change", () => { if (isHouseService($("serviceType").value) && $("bookingEndDate").value <= $("bookingDate").value) { const next=new Date(`${$("bookingDate").value||todayISO()}T00:00:00`); next.setDate(next.getDate()+1); $("bookingEndDate").value=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}-${String(next.getDate()).padStart(2,"0")}`; } updateTimeOptions(); });
   $("bookingTime").addEventListener("change", () => { updateTimeOptions(); updatePricePreview(); });
   $("bookingDuration").addEventListener("change", updatePricePreview);
   $("bookingEndTime").addEventListener("change", updatePricePreview);
@@ -691,6 +725,7 @@
   updateTimeOptions();
   renderBookings();
   showPage(requestedSection);
+  syncServiceCatalog();
 })();
 </script>
 <script src="../js/petcare-language.js"></script>

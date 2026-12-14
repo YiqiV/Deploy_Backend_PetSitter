@@ -18,23 +18,46 @@ class AdminUserController extends Controller
         $owners = User::query()
             ->whereIn('role', ['pet_owner', 'owner'])
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'role', 'created_at'])
+            ->get(['id', 'name', 'email', 'phone', 'role', 'is_active', 'created_at'])
             ->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'role' => 'pet_owner',
+                'is_active' => (bool) $user->is_active,
                 'created_at' => $user->created_at,
             ]);
 
         return response()->json(['data' => $owners]);
     }
 
+    public function updateOwnerStatus(Request $request, User $user)
+    {
+        abort_unless(in_array($user->role, ['pet_owner', 'owner'], true), 404);
+
+        $data = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $user->is_active = (bool) $data['is_active'];
+        $user->save();
+
+        if (!$user->is_active) {
+            $user->tokens()->delete();
+        }
+
+        return response()->json([
+            'message' => $user->is_active ? 'Akun Pet Owner diaktifkan.' : 'Akun Pet Owner dinonaktifkan.',
+            'data' => ['id' => $user->id, 'is_active' => $user->is_active],
+        ]);
+    }
+
     public function sitters(Request $request)
     {
         $sitters = User::query()
             ->where('role', 'pet_sitter')
+            ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'phone', 'photo', 'role', 'created_at']);
 
@@ -185,6 +208,20 @@ class AdminUserController extends Controller
                 'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
                 'profile' => $profile,
             ],
+        ]);
+    }
+
+    public function destroySitter(User $user)
+    {
+        abort_unless($user->role === 'pet_sitter', 404);
+
+        // Preserve booking/payment history instead of cascading deletes.
+        $user->is_active = false;
+        $user->save();
+        $user->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Akun Pet Sitter dihapus dari daftar aktif. Riwayat booking tetap tersimpan.',
         ]);
     }
 }

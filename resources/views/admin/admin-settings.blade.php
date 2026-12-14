@@ -3,7 +3,7 @@
 @section('title', 'PetCare | Admin')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}">
 @endpush
 
 @section('content')
@@ -51,7 +51,7 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/admin.js') }}"></script>
+    <script src="{{ asset('js/admin.js') }}?v={{ filemtime(public_path('js/admin.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const languageSelect = document.getElementById('adminLanguage');

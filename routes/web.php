@@ -18,6 +18,8 @@ Route::view('/chat-room', 'chat-room')->name('chat-room');
 Route::view('/payment', 'payment')->name('payment');
 Route::view('/my-profile', 'my-profile')->name('profile');
 
+Route::redirect('/admin', '/admin/dashboard')->name('admin');
+
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::view('/login', 'Admin.admin-login')->name('login');
     Route::view('/dashboard', 'Admin.admin-dashboard')->name('dashboard');

@@ -21,6 +21,9 @@
     };
     let databaseOwners = [];
     let databaseSitters = [];
+    let databaseScheduleBookings = null;
+    let databaseServices = [];
+    let paymentRowsCache = [];
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -60,6 +63,24 @@
     function sitters() { return accounts().filter(a => String(a.role || '').toLowerCase() === 'pet_sitter'); }
     function owners() { return accounts().filter(a => !['admin', 'pet_sitter'].includes(String(a.role || '').toLowerCase())); }
 
+    function renderOwnerRows(message = 'Belum ada akun Pet Owner di database.') {
+        const rows = $('#ownersRows');
+        if (!rows) return;
+        const search = ($('#ownerSearch')?.value || '').trim().toLowerCase();
+        const filtered = databaseOwners.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(search));
+        rows.innerHTML = filtered.length
+            ? filtered.map(user => {
+                const isActive = user.is_active !== false && String(user.is_active) !== '0';
+                return `<tr>
+                    <td>${esc(user.name)}</td>
+                    <td>${esc(user.email)}</td>
+                    <td>${badge(isActive ? 'Active' : 'Inactive')}</td>
+                    <td><button type="button" class="admin-button ${isActive ? 'light' : ''}" data-toggle-owner="${esc(user.id)}" data-next-active="${isActive ? '0' : '1'}">${isActive ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
+                </tr>`;
+            }).join('')
+            : tableEmpty(4, search ? 'Tidak ada Pet Owner yang cocok.' : message);
+    }
+
     function protect() {
         const token = localStorage.getItem('token');
         const role = localStorage.getItem('role');
@@ -81,6 +102,7 @@
             ['/admin/schedule', 'Jadwal'],
             ['/admin/payments', 'Transaksi'],
             ['/admin/refunds', 'Refund'],
+            ['/admin/sitter-links', 'CCTV Links'],
             ['/admin/reports', 'Laporan'],
             ['/admin/settings', 'Settings']
         ];
@@ -210,6 +232,43 @@
         if ($('#dashboardChart')) drawBars($('#dashboardChart'), bs);
     }
 
+    function renderBookingRows() {
+        const rows = $('#bookingsRows');
+        if (!rows) return;
+
+        const search = ($('#bookingSearch')?.value || '').trim().toLowerCase();
+        const selectedStatus = $('#bookingFilter')?.value || 'All';
+        const filtered = bookings().filter(booking => {
+            const status = bstatus(booking);
+            const matchesStatus = selectedStatus === 'All' || status === selectedStatus;
+            const searchable = [booking.id, booking.pet, booking.service, booking.sitterName]
+                .map(value => String(value || '').toLowerCase())
+                .join(' ');
+            return matchesStatus && searchable.includes(search);
+        });
+
+        if (!filtered.length) {
+            rows.innerHTML = tableEmpty(7, 'Belum ada booking yang cocok.');
+            return;
+        }
+
+        rows.innerHTML = filtered.map(booking => {
+            const date = booking.date
+                ? new Date(`${booking.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                : '—';
+            const time = [booking.time, booking.endTime].filter(Boolean).join('–');
+            return `<tr>
+                <td>${esc(booking.id || '—')}</td>
+                <td>${esc(booking.pet || '—')}</td>
+                <td>${esc(booking.service || '—')}</td>
+                <td>${esc(booking.sitterName || '—')}</td>
+                <td>${esc(date)}${time ? `<div class="admin-muted">${esc(time)}</div>` : ''}</td>
+                <td>${badge(bstatus(booking))}</td>
+                <td>${money(booking.amount || 0)}</td>
+            </tr>`;
+        }).join('');
+    }
+
     function drawBars(el, bs) {
         if (!el) return;
         let months = Array.from({ length: 6 }, (_, i) => {
@@ -223,6 +282,145 @@
         });
         let max = Math.max(1, ...months.map(x => x.count));
         el.innerHTML = months.map(x => `<div class="bar-col"><div class="bar-value">${x.count}</div><div class="bar-track"><span style="height:${Math.max(4, x.count / max * 100)}%"></span></div><small>${x.label}</small></div>`).join('');
+    }
+
+    function renderSitterAvailability() {
+        const container = $('#sitterAvailability');
+        if (!container) return;
+        if (!databaseSitters.length) {
+            container.innerHTML = '<p class="admin-muted">Belum ada akun Pet Sitter di database.</p>';
+            return;
+        }
+
+        container.innerHTML = databaseSitters.map(sitter => {
+            const available = sitter.profile?.is_available === null || sitter.profile?.is_available === undefined
+                ? true
+                : Boolean(Number(sitter.profile.is_available));
+            return `<div class="availability-row">
+                <div><strong>${esc(sitter.name)}</strong><small>${esc(sitter.email)}</small></div>
+                <label class="admin-muted" for="availability-${esc(sitter.id)}">Status</label>
+                <select id="availability-${esc(sitter.id)}" data-sitter-availability="${esc(sitter.id)}" aria-label="Ketersediaan ${esc(sitter.name)}">
+                    <option value="1" ${available ? 'selected' : ''}>Tersedia</option>
+                    <option value="0" ${!available ? 'selected' : ''}>Tidak tersedia</option>
+                </select>
+            </div>`;
+        }).join('');
+    }
+
+    function renderScheduleRows() {
+        const rows = $('#scheduleRows');
+        if (!rows) return;
+
+        // Keep the existing browser demo bookings visible when the database has
+        // not received any bookings yet, and use database records as the source
+        // once real bookings exist.
+        const databaseRows = (databaseScheduleBookings || []).map(booking => ({
+            id: booking.id,
+            date: booking.start_date,
+            time: booking.start_time,
+            endDate: booking.end_date,
+            endTime: booking.end_time,
+            sitterName: booking.sitter?.name,
+            pet: booking.pet?.name,
+            service: booking.service,
+            status: booking.status || 'Upcoming',
+            _database: true,
+        }));
+        const schedule = databaseRows.length ? databaseRows : bookings();
+
+        if (!schedule.length) {
+            rows.innerHTML = tableEmpty(6, 'Belum ada jadwal booking.');
+            updateCapacityUsage(schedule);
+            return;
+        }
+
+        schedule.sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
+        rows.innerHTML = schedule.map(booking => {
+            const date = booking.date
+                ? new Date(`${booking.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+                : '—';
+            const status = booking._database ? booking.status : bstatus(booking);
+            const statusLabel = status === 'Complete' ? 'Completed' : status;
+            const time = [booking.time, booking.endTime].filter(Boolean).join('–');
+            return `<tr>
+                <td>${esc(date)}</td>
+                <td>${esc(time || '—')}</td>
+                <td>${esc(booking.sitterName || 'Belum ditugaskan')}</td>
+                <td>${esc(booking.pet || '—')}</td>
+                <td>${esc(booking.service || '—')}</td>
+                <td>${badge(statusLabel)}</td>
+            </tr>`;
+        }).join('');
+        updateCapacityUsage(schedule);
+    }
+
+    function updateCapacityUsage(schedule) {
+        const note = $('#capacityUsage');
+        if (!note) return;
+        const raw = read(KEYS.capacity, { total: 12 });
+        const capacity = Number(raw?.total || raw?.capacity || $('#houseCapacity')?.value || 12);
+        const houseBookings = schedule.filter(booking =>
+            String(booking.service || '').includes('Pet Care House')
+            && !['Cancelled', 'Completed', 'Complete', 'Expired'].includes(String(booking.status || ''))
+        ).length;
+        note.textContent = `${houseBookings} booking Pet Care House aktif/mendatang · kapasitas ${capacity} hewan.`;
+    }
+
+    async function loadAdminSchedule() {
+        const headers = {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Accept': 'application/json'
+        };
+        const [scheduleResponse, capacityResponse] = await Promise.all([
+            fetch('/api/admin/schedule', { headers }),
+            fetch('/api/admin/settings/house-capacity', { headers })
+        ]);
+
+        if (!scheduleResponse.ok) throw new Error('Jadwal gagal dimuat. Pastikan login sebagai Admin.');
+        const scheduleResult = await scheduleResponse.json();
+        databaseScheduleBookings = scheduleResult.data || [];
+
+        if (capacityResponse.ok) {
+            const capacityResult = await capacityResponse.json();
+            const capacity = Number(capacityResult.data?.capacity || 12);
+            if ($('#houseCapacity')) $('#houseCapacity').value = capacity;
+            write(KEYS.capacity, { total: capacity });
+        }
+        renderScheduleRows();
+    }
+
+    async function saveSitterAvailability(select) {
+        const sitter = databaseSitters.find(item => String(item.id) === select.dataset.sitterAvailability);
+        if (!sitter) return;
+        const profile = sitter.profile || {};
+        const previousValue = select.value === '1' ? '0' : '1';
+        select.disabled = true;
+        try {
+            const response = await fetch(`/api/admin/sitters/${sitter.id}`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: sitter.name,
+                    email: sitter.email,
+                    bio: profile.bio || '',
+                    city: profile.city || '',
+                    price_per_day: profile.price_per_day || 0,
+                    is_available: select.value
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Status ketersediaan gagal disimpan.');
+            await loadAdminAccounts();
+        } catch (error) {
+            select.value = previousValue;
+            alert(error.message || 'Status ketersediaan gagal disimpan.');
+        } finally {
+            select.disabled = false;
+        }
     }
 
     async function loadAdminAccounts() {
@@ -239,16 +437,7 @@
         if (ownerResponse.ok) databaseOwners = (await ownerResponse.json()).data || [];
         if (sitterResponse.ok) databaseSitters = (await sitterResponse.json()).data || [];
 
-        const ownersRows = $('#ownersRows');
-        if (ownersRows) {
-            const search = ($('#ownerSearch')?.value || '').trim().toLowerCase();
-            const filtered = databaseOwners.filter(user =>
-                `${user.name} ${user.email}`.toLowerCase().includes(search)
-            );
-            ownersRows.innerHTML = filtered.length
-                ? filtered.map(user => `<tr><td>${esc(user.name)}</td><td>${esc(user.email)}</td><td>${badge('Aktif')}</td><td>—</td></tr>`).join('')
-                : tableEmpty(4, 'Belum ada akun Pet Owner di database.');
-        }
+        renderOwnerRows();
 
         const sittersGrid = $('#sittersGrid');
         if (sittersGrid) {
@@ -261,10 +450,12 @@
                     const avatar = sitter.photo_url
                         ? `<img class="admin-sitter-photo" src="${esc(sitter.photo_url)}" alt="Foto ${esc(sitter.name)}">`
                         : `<div class="admin-mini-avatar">${esc((sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2))}</div>`;
-                    return `<article class="admin-card"><div class="admin-card-head">${avatar}${badge(available ? 'Tersedia' : 'Tidak tersedia')}</div><h2>${esc(sitter.name)}</h2><p class="admin-muted">${esc(sitter.email)}</p>${profile.bio ? `<p>${esc(profile.bio)}</p>` : ''}<p>${esc(profile.city || 'Lokasi belum diatur')}</p><p class="admin-muted">Rating: ${esc(profile.rating ?? '—')} · ${profile.price_per_day ? money(profile.price_per_day) + ' / hari' : 'Tarif belum diatur'}</p><button type="button" class="admin-button light" data-edit-sitter="${sitter.id}">Edit</button></article>`;
+                    return `<article class="admin-card"><div class="admin-card-head">${avatar}${badge(available ? 'Tersedia' : 'Tidak tersedia')}</div><h2>${esc(sitter.name)}</h2><p class="admin-muted">${esc(sitter.email)}</p>${profile.bio ? `<p>${esc(profile.bio)}</p>` : ''}<p>${esc(profile.city || 'Lokasi belum diatur')}</p><p class="admin-muted">Rating: ${esc(profile.rating ?? '—')} · ${profile.price_per_day ? money(profile.price_per_day) + ' / hari' : 'Tarif belum diatur'}</p><div class="admin-actions"><button type="button" class="admin-button light" data-edit-sitter="${sitter.id}">Edit</button><button type="button" class="admin-button danger" data-delete-sitter="${sitter.id}">Hapus</button></div></article>`;
                 }).join('')
                 : '<article class="admin-card"><p class="admin-muted">Belum ada akun Pet Sitter di database.</p></article>';
         }
+
+        renderSitterAvailability();
 
         if ($('#statBookings')) renderDashboard();
     }
@@ -283,14 +474,203 @@
         if (!response.ok) throw new Error(result.message || 'Gagal memuat layanan.');
 
         const services = result.data || [];
+        databaseServices = services;
         rows.innerHTML = services.length
-            ? services.map(service => `<tr><td>${esc(service.name)}</td><td>${money(service.price)}</td><td>${esc(service.facilities || '—')}</td><td>${esc(service.terms || '—')}</td><td>${badge(service.is_active ? 'Aktif' : 'Nonaktif')}</td><td>—</td></tr>`).join('')
+            ? services.map(service => `<tr><td><strong>${esc(service.name)}</strong>${service.description ? `<div class="admin-muted">${esc(service.description)}</div>` : ''}</td><td>${money(service.price)}</td><td>${esc(service.facilities || '—')}</td><td>${esc(service.terms || '—')}</td><td>${badge(service.is_active ? 'Aktif' : 'Nonaktif')}</td><td><div class="admin-actions"><button class="admin-button light" type="button" data-edit-service="${esc(service.id)}">Ubah</button><button class="admin-button danger" type="button" data-delete-service="${esc(service.id)}">Hapus</button></div></td></tr>`).join('')
             : tableEmpty(6, 'Belum ada layanan. Tekan “Tambah Layanan” untuk membuat layanan pertama.');
+    }
+
+    async function loadAdminPayments() {
+        const rows = $('#paymentsRows');
+
+        let payments = [];
+        try {
+            const response = await fetch('/api/admin/payments', {
+                headers: {
+                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                    'Accept': 'application/json'
+                }
+            });
+            const result = await response.json();
+            if (response.ok) payments = result.data || [];
+        } catch (error) {
+            console.warn('Data transaksi server belum tersedia; menampilkan transaksi demo lokal.', error);
+        }
+
+        const databasePaymentRows = payments.map(payment => ({
+            id: payment.id,
+            bookingId: payment.booking_id,
+            pet: payment.pet_name || '—',
+            method: payment.method || 'QRIS',
+            amount: payment.amount,
+            status: payment.status || 'pending',
+            date: payment.paid_at || payment.created_at,
+            owner: payment.owner_name || '—',
+            transactionCode: payment.transaction_code || '—',
+            source: 'database'
+        }));
+        const localPaymentRows = bookings().filter(booking => booking.paymentStatus || booking.paymentMethod).map(booking => ({
+            id: booking.id,
+            bookingId: booking.id,
+            pet: booking.pet || '—',
+            method: booking.paymentMethod || '—',
+            amount: booking.amount || 0,
+            status: booking.paymentStatus || 'Menunggu Pembayaran',
+            date: booking.paidAt || booking.createdAt || booking.date,
+            owner: booking.userEmail || booking.userId || 'Demo lokal',
+            transactionCode: booking.id,
+            source: 'local'
+        }));
+        const transactionsByBooking = new Map(databasePaymentRows.map(payment => [String(payment.bookingId), payment]));
+        localPaymentRows.forEach(payment => {
+            if (!transactionsByBooking.has(String(payment.bookingId))) {
+                transactionsByBooking.set(String(payment.bookingId), payment);
+            }
+        });
+        paymentRowsCache = [...transactionsByBooking.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+        if (rows) rows.innerHTML = paymentRowsCache.length
+            ? paymentRowsCache.map(payment => `<tr>
+                <td>${esc(payment.bookingId)}</td>
+                <td>${esc(payment.pet)}</td>
+                <td>${esc(payment.method)}</td>
+                <td>${money(payment.amount)}</td>
+                <td>${badge(payment.status)}</td>
+                <td>${esc(payment.date ? new Date(payment.date).toLocaleDateString('id-ID') : '—')}</td>
+                <td><button class="admin-button light" type="button" data-payment-detail="${esc(payment.id)}">Detail</button></td>
+            </tr>`).join('')
+            : tableEmpty(7, 'Belum ada transaksi pembayaran.');
+
+        renderReports();
+        return paymentRowsCache;
+    }
+
+    function reportRows() {
+        const start = $('#reportStart')?.value || '';
+        const end = $('#reportEnd')?.value || '';
+        return paymentRowsCache.filter(payment => {
+            const date = String(payment.date || '').slice(0, 10);
+            return (!start || date >= start) && (!end || date <= end);
+        });
+    }
+
+    function renderReports() {
+        if (!$('#reportTransactions')) return;
+        const rows = reportRows();
+        const successful = rows.filter(payment => /paid|success|berhasil|completed/i.test(String(payment.status || '')));
+        $('#reportTransactions').textContent = String(successful.length);
+        $('#reportRevenue').textContent = money(successful.reduce((sum, payment) => sum + Number(payment.amount || 0), 0));
+    }
+
+    function refundRequests() {
+        return bookings().filter(booking => booking.refundRequest).map(booking => ({
+            ...booking,
+            refund: booking.refundRequest
+        }));
+    }
+
+    function renderRefundQueue() {
+        const rows = $('#refundRows');
+        if (!rows) return;
+        const requests = refundRequests();
+        rows.innerHTML = requests.length ? requests.map(booking => {
+            const refund = booking.refund;
+            const pending = refund.status === 'Refund In Progress';
+            const reason = [refund.reason, refund.explanation].filter(Boolean).join(': ');
+            return `<tr>
+                <td>${esc(booking.id || '—')}</td>
+                <td>${esc(booking.userEmail || booking.userId || 'Demo lokal')}</td>
+                <td>${esc(booking.pet || '—')}</td>
+                <td>${esc(booking.date || '—')}</td>
+                <td>${money(booking.amount || 0)}</td>
+                <td>${esc(reason || '—')}${refund.proof ? `<div><button class="admin-button light" type="button" data-refund-proof="${esc(booking.id)}">Lihat bukti</button></div>` : ''}</td>
+                <td>${badge(refund.status || 'Refund In Progress')}</td>
+                <td>${esc(refund.requestedAt ? new Date(refund.requestedAt).toLocaleString('id-ID') : '—')}</td>
+                <td>${pending ? `<div class="admin-actions"><button class="admin-button" type="button" data-refund-action="approve" data-refund-booking="${esc(booking.id)}">Setujui</button><button class="admin-button danger" type="button" data-refund-action="reject" data-refund-booking="${esc(booking.id)}">Tolak</button></div>` : '—'}</td>
+            </tr>`;
+        }).join('') : tableEmpty(9, 'Belum ada pengajuan refund di browser ini.');
+    }
+
+    function decideRefund(bookingId, decision) {
+        const booking = bookings().find(item => String(item.id) === String(bookingId));
+        if (!booking?._key) throw new Error('Data booking tidak ditemukan di browser ini.');
+        const saved = read(booking._key, []);
+        const original = saved.find(item => String(item.id) === String(bookingId));
+        if (!original?.refundRequest || original.refundRequest.status !== 'Refund In Progress') {
+            throw new Error('Permintaan refund ini sudah ditindaklanjuti atau tidak ditemukan.');
+        }
+        original.refundRequest.status = decision === 'approve' ? 'Refund Approved' : 'Refund Rejected';
+        original.refundRequest.reviewedAt = new Date().toISOString();
+        original.status = decision === 'approve' ? 'Refund In Progress' : 'Upcoming';
+        write(booking._key, saved);
+    }
+
+    function downloadCsv(filename, records) {
+        if (!records.length) {
+            alert('Tidak ada data untuk diunduh pada rentang tanggal ini.');
+            return;
+        }
+        const csv = records.map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(link.href);
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         if (!protect()) return;
         mount();
+
+        renderBookingRows();
+        $('#bookingSearch')?.addEventListener('input', renderBookingRows);
+        $('#bookingFilter')?.addEventListener('change', renderBookingRows);
+
+        $('#capacityForm')?.addEventListener('submit', async event => {
+            event.preventDefault();
+            const input = $('#houseCapacity');
+            const capacity = Number(input.value);
+            if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) {
+                alert('Masukkan kapasitas antara 1 dan 500 hewan.');
+                return;
+            }
+            const button = event.currentTarget.querySelector('[type="submit"]');
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/admin/settings/house-capacity', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ capacity })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'Kapasitas gagal disimpan.');
+                write(KEYS.capacity, { total: capacity });
+                updateCapacityUsage(databaseScheduleBookings || []);
+                alert(result.message || 'Kapasitas berhasil disimpan.');
+            } catch (error) {
+                alert(error.message || 'Kapasitas gagal disimpan.');
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        $('#sitterAvailability')?.addEventListener('change', event => {
+            const select = event.target.closest('[data-sitter-availability]');
+            if (select) saveSitterAvailability(select);
+        });
+        $('#refreshSchedule')?.addEventListener('click', () => {
+            loadAdminSchedule().catch(error => alert(error.message));
+            loadAdminAccounts().catch(error => console.error('Gagal memuat ketersediaan sitter:', error));
+        });
+        loadAdminSchedule().catch(error => {
+            console.error('Gagal memuat jadwal admin:', error);
+            if ($('#scheduleRows')) $('#scheduleRows').innerHTML = tableEmpty(6, esc(error.message));
+            if ($('#capacityUsage')) $('#capacityUsage').textContent = error.message;
+        });
 
         // Logout API
         $('#adminLogout')?.addEventListener('click', () => {
@@ -308,14 +688,38 @@
             });
         });
 
-        $('#ownerSearch')?.addEventListener('input', () => {
-            const rows = $('#ownersRows');
-            if (!rows) return;
-            const search = $('#ownerSearch').value.trim().toLowerCase();
-            const filtered = databaseOwners.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(search));
-            rows.innerHTML = filtered.length
-                ? filtered.map(user => `<tr><td>${esc(user.name)}</td><td>${esc(user.email)}</td><td>${badge('Aktif')}</td><td>—</td></tr>`).join('')
-                : tableEmpty(4, 'Tidak ada Pet Owner yang cocok.');
+        $('#ownerSearch')?.addEventListener('input', () => renderOwnerRows());
+        $('#ownersRows')?.addEventListener('click', async event => {
+            const button = event.target.closest('[data-toggle-owner]');
+            if (!button) return;
+            const owner = databaseOwners.find(item => String(item.id) === button.dataset.toggleOwner);
+            if (!owner) return;
+            const nextActive = button.dataset.nextActive === '1';
+            const verb = nextActive ? 'mengaktifkan' : 'menonaktifkan';
+            if (!window.confirm(`Yakin ingin ${verb} akun ${owner.name}?`)) return;
+
+            button.disabled = true;
+            try {
+                const response = await fetch(`/api/admin/owners/${owner.id}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ is_active: nextActive })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Status Pet Owner gagal diperbarui.');
+                }
+                await loadAdminAccounts();
+                alert(result.message || 'Status Pet Owner diperbarui.');
+            } catch (error) {
+                button.disabled = false;
+                alert(error.message || 'Status Pet Owner gagal diperbarui.');
+            }
         });
 
         $('#addSitter')?.addEventListener('click', () => {
@@ -356,6 +760,29 @@
         });
 
         $('#sittersGrid')?.addEventListener('click', event => {
+            const deleteButton = event.target.closest('[data-delete-sitter]');
+            if (deleteButton) {
+                const sitter = databaseSitters.find(item => String(item.id) === deleteButton.dataset.deleteSitter);
+                if (!sitter || !window.confirm(`Hapus akun Pet Sitter ${sitter.name} dari daftar aktif? Riwayat booking tetap disimpan.`)) return;
+                deleteButton.disabled = true;
+                fetch(`/api/admin/sitters/${sitter.id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json'
+                    }
+                }).then(async response => {
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.message || 'Akun Pet Sitter gagal dihapus.');
+                    await loadAdminAccounts();
+                    alert(result.message || 'Akun Pet Sitter berhasil dihapus.');
+                }).catch(error => {
+                    deleteButton.disabled = false;
+                    alert(error.message || 'Akun Pet Sitter gagal dihapus.');
+                });
+                return;
+            }
+
             const button = event.target.closest('[data-edit-sitter]');
             if (!button) return;
 
@@ -411,6 +838,7 @@
         $('#addService')?.addEventListener('click', () => {
             modal('Tambah Layanan', [
                 { name: 'name', label: 'Nama layanan', required: true },
+                { name: 'description', label: 'Deskripsi', type: 'textarea', rows: 3, maxlength: 2000 },
                 { name: 'price', label: 'Harga (Rp)', type: 'number', min: 0, required: true },
                 { name: 'facilities', label: 'Fasilitas' },
                 { name: 'terms', label: 'Ketentuan' }
@@ -434,9 +862,128 @@
             });
         });
 
+        $('#servicesRows')?.addEventListener('click', async event => {
+            const editButton = event.target.closest('[data-edit-service]');
+            const deleteButton = event.target.closest('[data-delete-service]');
+            if (!editButton && !deleteButton) return;
+
+            const serviceId = (editButton || deleteButton).dataset[editButton ? 'editService' : 'deleteService'];
+            const service = databaseServices.find(item => String(item.id) === String(serviceId));
+            if (!service) return;
+
+            if (deleteButton) {
+                if (!window.confirm(`Hapus layanan “${service.name}”?`)) return;
+                deleteButton.disabled = true;
+                try {
+                    const response = await fetch(`/api/admin/services/${service.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Accept': 'application/json' }
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.message || 'Layanan gagal dihapus.');
+                    await loadAdminServices();
+                    alert(result.message || 'Layanan berhasil dihapus.');
+                } catch (error) {
+                    deleteButton.disabled = false;
+                    alert(error.message || 'Layanan gagal dihapus.');
+                }
+                return;
+            }
+
+            modal('Ubah Layanan', [
+                { name: 'name', label: 'Nama layanan', required: true },
+                { name: 'description', label: 'Deskripsi', type: 'textarea', rows: 3, maxlength: 2000 },
+                { name: 'price', label: 'Harga (Rp)', type: 'number', min: 0, required: true },
+                { name: 'facilities', label: 'Fasilitas' },
+                { name: 'terms', label: 'Ketentuan' },
+                { name: 'is_active', label: 'Status layanan', type: 'select', options: [{ value: '1', label: 'Aktif' }, { value: '0', label: 'Nonaktif' }] }
+            ], {
+                name: service.name,
+                description: service.description || '',
+                price: service.price,
+                facilities: service.facilities || '',
+                terms: service.terms || '',
+                is_active: service.is_active ? '1' : '0'
+            }, async data => {
+                data.is_active = data.is_active === '1';
+                const response = await fetch(`/api/admin/services/${service.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Layanan gagal diperbarui.');
+                }
+                await loadAdminServices();
+                alert(result.message || 'Layanan berhasil diperbarui.');
+            });
+        });
+
+        $('#paymentsRows')?.addEventListener('click', event => {
+            const button = event.target.closest('[data-payment-detail]');
+            if (!button) return;
+            const payment = paymentRowsCache.find(item => String(item.id) === button.dataset.paymentDetail);
+            if (!payment) return;
+            alert([
+                `Booking: ${payment.bookingId}`,
+                `Hewan: ${payment.pet}`,
+                `Pemilik: ${payment.owner}`,
+                `Metode: ${payment.method}`,
+                `Nominal: ${money(payment.amount)}`,
+                `Status: ${payment.status}`,
+                `Kode transaksi: ${payment.transactionCode}`
+            ].join('\n'));
+        });
+        $('#refreshPayments')?.addEventListener('click', () => loadAdminPayments());
+
+        renderRefundQueue();
+        $('#refreshRefunds')?.addEventListener('click', renderRefundQueue);
+        $('#refundRows')?.addEventListener('click', event => {
+            const proofButton = event.target.closest('[data-refund-proof]');
+            if (proofButton) {
+                const request = refundRequests().find(item => String(item.id) === proofButton.dataset.refundProof);
+                if (request?.refund?.proof) window.open(request.refund.proof, '_blank', 'noopener');
+                return;
+            }
+
+            const actionButton = event.target.closest('[data-refund-action]');
+            if (!actionButton) return;
+            const decision = actionButton.dataset.refundAction;
+            const verb = decision === 'approve' ? 'menyetujui' : 'menolak';
+            if (!window.confirm(`Yakin ${verb} pengajuan refund ini?`)) return;
+            try {
+                decideRefund(actionButton.dataset.refundBooking, decision);
+                renderRefundQueue();
+            } catch (error) {
+                alert(error.message || 'Pengajuan refund gagal diperbarui.');
+            }
+        });
+
+        $('#applyReportFilter')?.addEventListener('click', renderReports);
+        $('#reportStart')?.addEventListener('change', renderReports);
+        $('#reportEnd')?.addEventListener('change', renderReports);
+        $('#downloadTransactions')?.addEventListener('click', () => {
+            const rows = reportRows();
+            downloadCsv('petcare-transaksi.csv', [
+                ['Booking ID', 'Hewan', 'Pemilik', 'Metode', 'Nominal', 'Status', 'Tanggal', 'Kode Transaksi'],
+                ...rows.map(payment => [payment.bookingId, payment.pet, payment.owner, payment.method, payment.amount, payment.status, payment.date, payment.transactionCode])
+            ]);
+        });
+
         loadAdminServices().catch(error => {
             console.error('Gagal memuat layanan:', error);
             if ($('#servicesRows')) $('#servicesRows').innerHTML = tableEmpty(6, 'Gagal memuat layanan. Pastikan migration sudah dijalankan dan login sebagai Admin.');
+        });
+
+        loadAdminPayments().catch(error => {
+            console.error('Gagal memuat transaksi:', error);
+            if ($('#paymentsRows')) $('#paymentsRows').innerHTML = tableEmpty(7, 'Gagal memuat transaksi.');
         });
 
         loadAdminAccounts().catch(error => {
