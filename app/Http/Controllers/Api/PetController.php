@@ -14,15 +14,13 @@ class PetController extends Controller
         return [
             'id' => $pet->id,
             'name' => $pet->name,
-            'species' => $pet->species,
+            'species' => $pet->type, 
             'breed' => $pet->breed,
             'age' => $pet->age,
             'weight' => $pet->weight,
-            'health' => $pet->notes,
-            'behavior' => $pet->personality,
-            'photo_url' => $pet->photo_url
-                ? asset('storage/' . $pet->photo_url)
-                : null,
+            'health' => $pet->health,
+            'behavior' => $pet->behavior,
+            'photo_url' => $pet->photo ? asset('storage/' . $pet->photo) : null,
         ];
     }
 
@@ -46,25 +44,24 @@ class PetController extends Controller
             'age' => ['required', 'string', 'max:30'],
             'weight' => ['required', 'numeric', 'min:0.1', 'max:200'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'health_notes' => ['required', 'string', 'max:1000'],
-            'care_routine_notes' => ['required', 'string', 'max:1000'],
+            'health' => ['required', 'string', 'max:1000'],
+            'behavior' => ['required', 'string', 'max:1000'],
         ]);
 
         $photoPath = null;
-
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('pets', 'public');
         }
 
         $pet = $request->user()->pets()->create([
             'name' => $data['name'],
-            'species' => $data['species'],
+            'type' => $data['species'],
             'breed' => $data['breed'],
             'age' => $data['age'],
             'weight' => $data['weight'],
-            'photo_url' => $photoPath,
-            'health_notes' => $data['health_notes'],
-            'care_routine_notes' => $data['care_routine_notes'],
+            'photo' => $photoPath,
+            'health' => $data['health'],
+            'behavior' => $data['behavior'],
         ]);
 
         return response()->json([
@@ -86,8 +83,8 @@ class PetController extends Controller
     {
         abort_unless($pet->user_id === $request->user()->id, 404);
 
-        if ($pet->photo_url) {
-            Storage::disk('public')->delete($pet->photo_url);
+        if ($pet->photo) {
+            Storage::disk('public')->delete($pet->photo);
         }
 
         $pet->delete();

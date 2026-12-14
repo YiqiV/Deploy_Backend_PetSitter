@@ -8,7 +8,6 @@ if (!token) {
 const sitterName = user.name || 'Pet Sitter';
 const sitterEmail = user.email || 'sitter@petcare.id';
 
-// Data akan diisi dari API
 let pets = []; 
 
 let currentFilter = 'Semua';
@@ -16,9 +15,6 @@ const $ = s => document.querySelector(s);
 const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : 'upcoming';
 const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : 'Akan Datang';
 
-// ==========================================
-// FUNGSI UNTUK MENGAMBIL DATA DARI DATABASE
-// ==========================================
 async function loadSitterData() {
     try {
         const res = await fetch('/api/bookings/sitter', {
@@ -29,18 +25,17 @@ async function loadSitterData() {
         });
         if (res.ok) {
             const json = await res.json();
-            // Sesuaikan data dari database ke format UI
             pets = json.data.map(b => ({
                 id: b.id,
                 pet: b.pet ? b.pet.name : 'Hewan',
-                kind: b.pet ? b.pet.species : '-',
+                kind: b.pet ? b.pet.type : '-',
                 breed: b.pet ? b.pet.breed : '-',
                 age: b.pet ? b.pet.age : '-',
-                emoji: '🐾', // Emoji default karena DB biasanya ga nyimpen emoji
+                emoji: '🐾', 
                 service: b.service,
                 date: b.start_date,
                 time: b.start_time + ' - ' + b.end_time,
-                status: b.status,
+                status: b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase() : 'Upcoming',
                 owner: b.owner ? b.owner.name : '-',
                 phone: b.owner ? b.owner.phone : '-',
                 location: 'Pet Care House',
@@ -53,9 +48,6 @@ async function loadSitterData() {
     }
 }
 
-// ==========================================
-// FUNGSI UNTUK UPDATE STATUS KE DATABASE
-// ==========================================
 async function updateStatus(id, newStatus) {
     try {
         const res = await fetch(`/api/bookings/${id}/status`, {
@@ -67,22 +59,15 @@ async function updateStatus(id, newStatus) {
             },
             body: JSON.stringify({ status: newStatus })
         });
-        
         if (res.ok) {
-            // Jika berhasil, ambil data terbaru dan gambar ulang halamannya
             await loadSitterData();
             detail(); 
         } else {
             alert('Gagal memperbarui status');
         }
-    } catch (e) {
-        console.error(e);
-    }
+    } catch (e) { console.error(e); }
 }
 
-// ==========================================
-// UI & ROUTING (Sama seperti sebelumnya)
-// ==========================================
 function nav(active) {
     let items = [
         ['/sitter/dashboard', '⌂', 'Dashboard'],
@@ -259,7 +244,6 @@ function detail() {
             </div>
         </section>
     `);
-    // Panggil fungsi update ke API
     $('#set-active').onclick = () => updateStatus(b.id, 'Active');
     $('#set-complete').onclick = () => updateStatus(b.id, 'Complete');
 }
@@ -276,7 +260,6 @@ function schedule() {
                     ${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(d => `<div class="day day-name">${d}</div>`).join('')}
                     ${Array.from({ length: 35 }, (_, i) => {
                         let n = i - 1;
-                        // Logika kalender sederhana
                         return `<div class="day"><b>${n > 0 && n <= 31 ? n : ''}</b></div>`
                     }).join('')}
                 </div>
@@ -307,25 +290,49 @@ function careNotes() {
                 <div class="panel-head"><h3>Booking yang Dipilih</h3><a class="text-link" href="/sitter/bookings">Ganti booking</a></div>
                 <div class="pet-profile"><div class="pet-thumb">${b.emoji}</div><div><b>${b.pet} · ${b.service}</b><div class="muted">${b.id} · ${b.date}</div></div></div>
                 <h4 class="section-title">Riwayat Catatan</h4>
-                <div id="notes-list"><div class="notice">Belum ada catatan untuk booking ini.</div></div>
+                <div id="notes-list"><div class="notice" style="white-space: pre-wrap;">${b.notes}</div></div>
             </div>
             <div class="panel">
                 <h3>Tambah Catatan Baru</h3>
                 <form class="note-form" id="note-form">
                     <div class="field"><label>Kondisi hewan</label><select id="condition" class="search" style="width:100%"><option>Baik dan aktif</option><option>Perlu perhatian</option><option>Kurang sehat</option></select></div>
                     <div class="field"><label>Catatan perkembangan</label><textarea id="note-text" placeholder="Tuliskan aktivitas, kondisi, makanan, atau perkembangan hewan..." required></textarea></div>
-                    <div class="field"><label>Foto perkembangan (opsional)</label><input id="note-photo" type="file" accept="image/*"></div>
-                    <div id="photo-preview"></div>
                     <button class="btn" type="submit">Kirim Catatan</button>
                 </form>
             </div>
         </section>
     `);
-    $('#note-photo').onchange = e => { let f = e.target.files[0]; $('#photo-preview').innerHTML = f ? `<div class="notice">📷 ${f.name}</div>` : ''; };
-    $('#note-form').onsubmit = e => {
-        e.preventDefault(); let text = $('#note-text').value.trim(); if (!text) return;
-        $('#notes-list').innerHTML = `<div class="notice"><b>${$('#condition').value}</b><br>${text}<br><small>Baru saja · ${sitterName}</small></div>`;
-        $('#note-form').reset(); $('#photo-preview').innerHTML = '';
+
+    $('#note-form').onsubmit = async (e) => {
+        e.preventDefault(); 
+        let text = $('#note-text').value.trim(); 
+        if (!text) return;
+        
+        let finalNote = `[${$('#condition').value}] ${text}`;
+        $('#note-form').querySelector('button').textContent = 'Mengirim...';
+
+        try {
+            const res = await fetch(`/api/bookings/${b.id}/notes`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ notes: finalNote })
+            });
+
+            if (res.ok) {
+                $('#notes-list').insertAdjacentHTML('beforeend', `<div class="notice">${finalNote} <br><small>Baru saja · ${sitterName}</small></div>`);
+                $('#note-form').reset(); 
+            } else {
+                alert('Gagal menyimpan catatan');
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            $('#note-form').querySelector('button').textContent = 'Kirim Catatan';
+        }
     };
 }
 
@@ -374,9 +381,6 @@ function profile() {
     `);
 }
 
-// ==========================================
-// INISIALISASI (JALANKAN FETCH DATA DULU)
-// ==========================================
 const path = window.location.pathname;
 const page = path.split('/').pop() || 'dashboard';
 
@@ -391,8 +395,8 @@ const routes = {
 };
 
 async function init() {
-    await loadSitterData(); // Tunggu data dari database siap
-    (routes[page] || dashboard)(); // Baru render tampilannya
+    await loadSitterData(); 
+    (routes[page] || dashboard)();
 }
 
 init();

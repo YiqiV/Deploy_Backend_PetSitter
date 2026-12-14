@@ -20,6 +20,7 @@ class User extends Authenticatable
         'phone',
         'photo',
         'address',
+        'role', 
     ];
 
     protected $hidden = [
@@ -37,7 +38,7 @@ class User extends Authenticatable
 
      public function pets()
     {
-        return $this->hasMany(Pet::class, 'owner_id');
+        return $this->hasMany(Pet::class, 'user_id');
     }
 
     public function bookings()

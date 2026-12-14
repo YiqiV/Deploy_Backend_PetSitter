@@ -12,31 +12,19 @@ class BookingController extends Controller
     public function index()
     {
         $bookings = Booking::with(['owner', 'sitter', 'pet'])->latest()->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $bookings
-        ]);
+        return response()->json(['success' => true, 'data' => $bookings]);
     }
 
     public function sitterBookings()
     {
         $bookings = Auth::user()->sitterBookings()->with(['owner', 'pet'])->latest()->get();
-        
-        return response()->json([
-            'success' => true,
-            'data' => $bookings
-        ]);
+        return response()->json(['success' => true, 'data' => $bookings]);
     }
 
     public function ownerBookings()
     {
         $bookings = Auth::user()->bookings()->with(['sitter', 'pet'])->latest()->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => $bookings
-        ]);
+        return response()->json(['success' => true, 'data' => $bookings]);
     }
 
     public function store(Request $request)
@@ -66,28 +54,28 @@ class BookingController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Booking berhasil dibuat',
-            'data' => $booking
-        ], 201);
+        return response()->json(['success' => true, 'message' => 'Booking berhasil dibuat', 'data' => $booking], 201);
     }
 
     public function updateStatus(Request $request, $id)
     {
-        $request->validate([
-            'status' => 'required|in:Upcoming,Active,Complete,Cancelled'
-        ]);
-
+        $request->validate(['status' => 'required|in:Upcoming,Active,Complete,Cancelled']);
         $booking = Booking::findOrFail($id);
         $booking->status = $request->status;
         $booking->save();
+        return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui', 'data' => $booking]);
+    }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Status berhasil diperbarui',
-            'data' => $booking
-        ]);
+    public function updateNotes(Request $request, $id)
+    {
+        $request->validate(['notes' => 'required|string']);
+        $booking = Booking::findOrFail($id);
+
+        $newNote = "[" . date('H:i') . "] " . $request->notes;
+        $booking->notes = $booking->notes ? $booking->notes . "\n\n" . $newNote : $newNote;
+        
+        $booking->save();
+        return response()->json(['success' => true, 'message' => 'Catatan disimpan']);
     }
 
     public function show($id)

@@ -31,7 +31,7 @@ Route::view('/admin/reports', 'admin.dashboard')->name('admin.reports');
 // RUTE PET SITTER
 Route::view('/sitter/dashboard', 'sitter.dashboard')->name('sitter.dashboard');
 Route::view('/sitter/bookings', 'sitter.bookings')->name('sitter.bookings');
-Route::view('/sitter/booking-detail', 'sitter.booking-detail')->name('sitter.booking-detail');
+Route::view('/sitter/booking-detail', 'sitter.bookings')->name('sitter.booking-detail');
 Route::view('/sitter/schedule', 'sitter.schedule')->name('sitter.schedule');
 Route::view('/sitter/care-notes', 'sitter.care-notes')->name('sitter.care-notes');
 Route::view('/sitter/messages', 'sitter.messages')->name('sitter.messages');
