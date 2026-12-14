@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\Pet;
+use App\Models\SitterProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -213,7 +214,17 @@ class BookingController extends Controller
             404
         );
 
-        return response()->json(['success' => true, 'data' => $booking]);
+        $sitterProfile = SitterProfile::where('user_id', $booking->sitter_id)->first();
+        $data = $booking->toArray();
+        $data['sitter_profile'] = [
+            'bio' => $sitterProfile?->bio,
+            'city' => $sitterProfile?->city,
+            'price_per_day' => $sitterProfile?->price_per_day,
+            'rating' => $sitterProfile?->rating ?? 0,
+            'is_available' => $sitterProfile?->is_available ?? false,
+            'photo_url' => $booking->sitter?->photo ? asset('storage/' . $booking->sitter->photo) : null,
+        ];
+        return response()->json(['success' => true, 'data' => $data]);
     }
 
     public function update(Request $request, $id)

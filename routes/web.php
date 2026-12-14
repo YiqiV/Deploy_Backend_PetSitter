@@ -14,6 +14,8 @@ Route::get('/pets', function () {
 
 Route::view('/pet-profile', 'pet-profile')->name('pet-profile');
 Route::view('/find-sitter', 'find-sitter')->name('find-sitter');
+Route::view('/sitter-details', 'sitter-details')->name('sitter-details');
+Route::view('/cctv', 'cctv')->name('cctv');
 Route::view('/my-booking', 'my-booking')->name('bookings');
 Route::view('/messages', 'messages')->name('messages');
 Route::view('/chat-room', 'chat-room')->name('chat-room');
