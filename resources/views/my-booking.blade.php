@@ -150,7 +150,18 @@
   let activeFilter = "All";
   let currentStatus = "Upcoming";
   let serviceCatalog = [];
-  const currentUser = (() => { try { return JSON.parse(localStorage.getItem("petcareMockupCurrentUser") || "null"); } catch (_) { return null; } })();
+  // Laravel login stores the authenticated user under `user`; older mockup pages
+  // use the PetCare-specific keys. Accept all supported keys so this page does
+  // not send a successfully logged-in owner back to the login screen.
+  const currentUser = (() => {
+    for (const key of ["petcareMockupCurrentUser", "petcareCurrentUser", "user"]) {
+      try {
+        const user = JSON.parse(localStorage.getItem(key) || "null");
+        if (user && user.email) return user;
+      } catch (_) {}
+    }
+    return null;
+  })();
   if (!currentUser || !currentUser.email) { window.location.replace(@json(url('/login'))); return; }
   const userSuffix = String(currentUser.id || currentUser.email).toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const BOOKINGS_KEY = `petcareBookings_${userSuffix}`;
@@ -536,7 +547,7 @@
     window.location.href = @json(url('/payment'));
   });
 
-  const bookingUser = (() => { try { return JSON.parse(localStorage.getItem("petcareMockupCurrentUser") || localStorage.getItem("petcareCurrentUser") || "null"); } catch (_) { return null; } })();
+  const bookingUser = currentUser;
   const bookingEmail = String(bookingUser && bookingUser.email || "").trim().toLowerCase();
   const bookingSuffix = String(bookingUser && bookingUser.id || bookingEmail || "guest").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const PETS_KEY = `petcarePets_${bookingSuffix}`;
