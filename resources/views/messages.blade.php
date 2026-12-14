@@ -41,52 +41,65 @@
 <script>
 (() => {
     const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
-    
-    if (!token || role !== 'pet_owner') {
-        window.location.replace('/login');
-    }
+    let sessionUser = {};
+    try { sessionUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
+    const role = localStorage.getItem('role') || sessionUser.role;
+    const chatRoomUrl = @json(url('/chat-room'));
+    if (!token) { window.location.replace(@json(url('/login'))); return; }
+    if (role === 'admin') { window.location.replace(@json(url('/admin/dashboard'))); return; }
+    if (!['pet_owner', 'owner', 'pet_sitter'].includes(role)) { window.location.replace(@json(url('/login'))); return; }
 
     const list = document.getElementById('conversationList');
     const chatCount = document.getElementById('chatCount');
     const emptyHint = document.getElementById('inboxEmpty');
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
 
     async function loadConversations() {
         try {
-            // Ambil daftar booking milik owner
-            const res = await fetch('/api/bookings/owner', {
+            const endpoint = role === 'pet_sitter' ? '/api/bookings/sitter' : '/api/bookings/owner';
+            const res = await fetch(endpoint, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Accept': 'application/json'
                 }
             });
-            const json = await res.json();
+            const json = await res.json().catch(() => ({}));
+            if (res.status === 401) {
+                localStorage.removeItem('token');
+                window.location.replace(@json(url('/login')));
+                return;
+            }
+            if (!res.ok) throw new Error(json.message || 'Percakapan gagal dimuat.');
             const bookings = json.data || [];
-
-            // Filter hanya yang statusnya Active atau Upcoming
-            const activeBookings = bookings.filter(b => ['Active', 'Upcoming'].includes(b.status));
+            const activeBookings = bookings.filter(booking => String(booking.status || '').toLowerCase() === 'active');
 
             chatCount.textContent = `${activeBookings.length} chat${activeBookings.length === 1 ? '' : 's'}`;
             emptyHint.hidden = activeBookings.length > 0;
 
             if (activeBookings.length > 0) {
-                list.innerHTML = activeBookings.map(b => `
-                    <a class="conversation inbox-conversation" href="/messages/chat/${b.id}">
-                        <div class="avatar">${b.sitter ? b.sitter.name[0] : 'S'}</div>
+                list.innerHTML = activeBookings.map(booking => {
+                    const other = role === 'pet_sitter' ? booking.owner : booking.sitter;
+                    const otherName = other?.name || (role === 'pet_sitter' ? 'Pet Owner' : 'Pet Sitter');
+                    return `
+                    <a class="conversation inbox-conversation" href="${chatRoomUrl}?booking=${encodeURIComponent(booking.id)}">
+                        <div class="avatar">${escapeHtml(otherName.slice(0, 1).toUpperCase())}</div>
                         <span class="conversation-copy">
-                            <strong>${b.sitter ? b.sitter.name : 'Pet Sitter'}</strong>
-                            <small>${b.pet ? b.pet.name : 'Pet'} · ${b.service}</small>
-                            <em>Booking chat is ready. Say hello!</em>
+                            <strong>${escapeHtml(otherName)}</strong>
+                            <small>${escapeHtml(booking.pet?.name || 'Pet')} · ${escapeHtml(booking.service || 'PetCare')}</small>
+                            <em>Booking aktif. Buka percakapan.</em>
                         </span>
                         <span class="conversation-trailing"><span class="online-dot"></span></span>
-                    </a>
-                `).join('');
+                    </a>`;
+                }).join('');
             } else {
                 list.innerHTML = '';
             }
         } catch (err) {
             console.error(err);
-            list.innerHTML = '<p class="sub">Gagal memuat percakapan.</p>';
+            emptyHint.hidden = true;
+            list.innerHTML = `<div class="card sub">${escapeHtml(err.message || 'Gagal memuat percakapan.')}</div>`;
         }
     }
 

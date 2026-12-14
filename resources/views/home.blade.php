@@ -139,6 +139,20 @@
     return response.json();
   })
   .then(user => {
+    const role = user.role === 'owner' ? 'pet_owner' : user.role;
+    if (role === 'admin') {
+      window.location.replace("{{ url('/admin/dashboard') }}");
+      return;
+    }
+    if (role === 'pet_sitter') {
+      window.location.replace("{{ url('/sitter/dashboard') }}");
+      return;
+    }
+    if (role !== 'pet_owner') {
+      window.location.replace("{{ url('/login') }}");
+      return;
+    }
+
     const hour = new Date().getHours();
     let timeGreeting = "Good morning";
     if (hour >= 11 && hour < 15) timeGreeting = "Good afternoon";
@@ -147,6 +161,7 @@
 
     const userName = user.name || "Pet Lover";
     $("homeGreeting").textContent = `${timeGreeting}, ${userName}!`;
+    loadHomePets();
   })
   .catch(err => console.error(err));
 
@@ -236,8 +251,6 @@ async function loadHomePets() {
     `;
   }
 }
-
-loadHomePets();
 
   const defaultServices = [
     {id:'SRV-001',name:'Drop-in Visit',description:'Pet sitter datang ke rumah pemilik untuk memberi makan, menemani, bermain, dan memastikan kebutuhan dasar hewan terpenuhi.',price:75000,features:'Dilakukan di rumah pemilik · Perawatan 1–5 jam',terms:'1–5 jam · 07.00–17.00'},

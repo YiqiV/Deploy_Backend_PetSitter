@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PetCare | Booking</title>
-  <link rel="stylesheet" href="../css/global.css">
-  <link rel="stylesheet" href="../css/component.css">
-  <link rel="stylesheet" href="../css/my-booking.css">
+  <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/component.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/my-booking.css') }}?v={{ filemtime(public_path('css/my-booking.css')) }}">
 </head>
 <body>
   <main class="shell booking-shell">
@@ -147,6 +147,10 @@
     return null;
   })();
   if (!currentUser || !currentUser.email) { window.location.replace(@json(url('/login'))); return; }
+  const sessionRole = localStorage.getItem('role') || currentUser.role;
+  if (sessionRole === 'admin') { window.location.replace(@json(url('/admin/dashboard'))); return; }
+  if (sessionRole === 'pet_sitter') { window.location.replace(@json(url('/sitter/dashboard'))); return; }
+  if (sessionRole && sessionRole !== 'pet_owner' && sessionRole !== 'owner') { window.location.replace(@json(url('/login'))); return; }
   const userSuffix = String(currentUser.id || currentUser.email).toLowerCase().replace(/[^a-z0-9_-]/g, "_");
   const BOOKINGS_KEY = `petcareBookings_${userSuffix}`;
   const PENDING_KEY = `petcarePendingBooking_${userSuffix}`;
@@ -249,6 +253,14 @@
     return pet && pet.photo ? pet.photo : "";
   }
 
+  function imageUrl(value) {
+    const path = String(value || '').trim();
+    if (!path) return '';
+    if (/^(https?:|data:|blob:)/i.test(path) || path.startsWith('../') || path.startsWith('/')) return path;
+    if (path.startsWith('assets/')) return `/${path}`;
+    return `/${path.startsWith('storage/') ? path : `storage/${path}`}`;
+  }
+
   function renderBookings() {
     $("bookingDetailPanel").hidden = true;
     $("bookingList").hidden = false;
@@ -268,7 +280,7 @@
 
     $("bookingList").innerHTML = filtered.map(b => `
       <article class="booking-card">
-        <div class="pet-photo ${b.service === "Pet Care House" ? "cat" : "dog"}">${resolveBookingPetPhoto(b) ? `<img src="${escapeHTML(resolveBookingPetPhoto(b))}" alt="${escapeHTML(b.pet)}">` : (b.petType === "Cat" ? "🐱" : b.petType === "Dog" ? "🐶" : b.petType === "Bird" ? "🐦" : "🐾")}</div>
+        <div class="pet-photo ${b.service === "Pet Care House" ? "cat" : "dog"}">${resolveBookingPetPhoto(b) ? `<img src="${escapeHTML(imageUrl(resolveBookingPetPhoto(b)))}" alt="${escapeHTML(b.pet)}" onerror="this.replaceWith(document.createTextNode('🐾'))">` : (b.petType === "Cat" ? "🐱" : b.petType === "Dog" ? "🐶" : b.petType === "Bird" ? "🐦" : "🐾")}</div>
         <div class="booking-info">
           <span class="status-badge ${statusOf(b).toLowerCase().replace(/\s+/g,"-")}">${statusOf(b)}</span>
           <h2>${escapeHTML(b.pet)}</h2>
@@ -293,12 +305,13 @@
     $("bookingList").hidden = true;
     $("bookingDetailPanel").hidden = false;
     const sitter = sitters.find(item => item.id === b.sitterId) || sitters.find(item => item.name === b.sitterName);
-    const sitterPhoto = sitter ? (String(sitter.photo || '').startsWith('http') ? sitter.photo : `../assets/${sitter.photo}`) : "";
+    const sitterPhoto = sitter ? imageUrl(sitter.photo) : "";
     const bookingPetPhoto = resolveBookingPetPhoto(b);
+    const petIcon = b.petType === "Cat" ? "🐱" : b.petType === "Dog" ? "🐶" : b.petType === "Bird" ? "🐦" : b.petType === "Rabbit" ? "🐰" : "🐾";
     const houseBooking = String(b.service).includes("Pet Care House");
     $("bookingDetailContent").innerHTML = `
-      <section class="assigned-sitter-card"><div class="assigned-sitter-head"><img class="assigned-sitter-photo" src="${sitterPhoto}" alt="${escapeHTML(b.sitterName || "Pet Sitter")}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="assigned-sitter-fallback" style="display:none">${escapeHTML(sitter ? sitter.initials : "PS")}</span><div><small>YOUR ASSIGNED PET SITTER</small><h3>${escapeHTML(b.sitterName || "Pet Sitter")}</h3><p>${escapeHTML(sitter ? sitter.role : "Pet Care Team")}</p></div></div><p class="sitter-bio">${escapeHTML(sitter ? sitter.description : "Your sitter is assigned based on service and schedule availability.")}</p><div class="sitter-actions"><a class="secondary-button sitter-profile-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}">View Sitter Profile</a><a class="primary-button sitter-message-link" href="{{ url('/chat-room') }}?booking=${encodeURIComponent(b.id)}" ${statusOf(b) !== "Active" ? 'aria-disabled="true" class="disabled-link"' : ""}>Message Sitter</a>${houseBooking ? `<a class="secondary-button cctv-link" href="sitter-details.html?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "s1")}&booking=${encodeURIComponent(b.id)}#cctv">CCTV Link</a>` : ""}</div></section>
-      ${bookingPetPhoto ? `<div class="booking-detail-pet-photo"><img src="${escapeHTML(bookingPetPhoto)}" alt="${escapeHTML(b.pet)}"></div>` : ""}
+      <section class="assigned-sitter-card"><div class="assigned-sitter-head"><div class="sitter-photo-frame">${sitterPhoto ? `<img class="assigned-sitter-photo" src="${escapeHTML(sitterPhoto)}" alt="${escapeHTML(b.sitterName || "Pet Sitter")}" data-photo-fallback="${escapeHTML(sitter ? sitter.initials : "PS")}">` : `<span class="assigned-sitter-fallback">${escapeHTML(sitter ? sitter.initials : "PS")}</span>`}</div><div class="assigned-sitter-copy"><small>YOUR ASSIGNED PET SITTER</small><h3>${escapeHTML(b.sitterName || "Pet Sitter")}</h3><p>${escapeHTML(sitter ? sitter.role : "Pet Care Team")}</p></div></div><p class="sitter-bio">${escapeHTML(sitter ? sitter.description : "Your sitter is assigned based on service and schedule availability.")}</p><div class="sitter-actions"><a class="secondary-button sitter-profile-link" href="{{ url('/find-sitter') }}?sitter=${encodeURIComponent(sitter ? sitter.id : b.sitterId || "")}">View Sitter Profile</a><a class="primary-button sitter-message-link ${statusOf(b) !== "Active" ? "disabled-link" : ""}" href="{{ url('/chat-room') }}?booking=${encodeURIComponent(b.id)}" ${statusOf(b) !== "Active" ? 'aria-disabled="true" tabindex="-1"' : ""}>Message Sitter</a>${houseBooking ? `<span class="secondary-button cctv-link" aria-disabled="true">CCTV Link · coming soon</span>` : ""}</div></section>
+      <div class="booking-detail-pet-photo${bookingPetPhoto ? "" : " is-fallback"}">${bookingPetPhoto ? `<img src="${escapeHTML(imageUrl(bookingPetPhoto))}" alt="${escapeHTML(b.pet)}" data-photo-fallback="${petIcon}">` : `<span>${petIcon}</span>`}</div>
       <div class="detail-item"><span>Pet Name</span><strong>${escapeHTML(b.pet)}</strong></div>
       <div class="detail-item"><span>Pet Type</span><strong>${escapeHTML(b.petType || "—")}</strong></div>
       <div class="detail-item"><span>Age</span><strong>${escapeHTML(b.petAge || "—")}</strong></div>
@@ -320,6 +333,16 @@
       ${statusOf(b)==="Menunggu Pembayaran"?`<a class="primary-button" href="{{ url('/payment') }}">Lanjutkan Pembayaran</a>`:''}
       <div class="detail-item"><span>Notes</span><strong>${escapeHTML(b.note || "No additional notes.")}</strong></div>
     `;
+    $("bookingDetailContent").querySelectorAll('[data-photo-fallback]').forEach(image => {
+      image.addEventListener('error', () => {
+        const fallback = image.dataset.photoFallback || '🐾';
+        const frame = image.parentElement;
+        frame.classList.add('is-fallback');
+        image.remove();
+        if (frame.classList.contains('sitter-photo-frame')) frame.textContent = fallback;
+        else frame.innerHTML = `<span>${escapeHTML(fallback)}</span>`;
+      }, { once: true });
+    });
     renderRatingSection(b);
     renderRefundSection(b);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -587,7 +610,7 @@
       : /^paid$/i.test(rawPaymentStatus) ? 'Paid (Demo)' : rawPaymentStatus;
     return {
       id: String(record.id), userId: record.owner_id, userEmail: currentUser.email,
-      pet: pet.name || 'Pet', petId: record.pet_id, petPhoto: pet.photo_url || '',
+      pet: pet.name || 'Pet', petId: record.pet_id, petPhoto: pet.photo_url || pet.photo || '',
       petType: pet.type || pet.species || '', petAge: pet.age || '', petBreed: pet.breed || '',
       petWeight: pet.weight || '', petHealth: pet.health || '', petBehavior: pet.behavior || '',
       sitterId: String(record.sitter_id), sitterName: sitter.name || 'Pet Sitter',
@@ -660,7 +683,7 @@
       $("bookingPetWeight").value = pet && pet.weight || "";
       $("bookingPetHealth").value = pet && (pet.health || pet.allergies || pet.medication) || "";
       $("bookingPetBehavior").value = pet && (pet.behavior || pet.routine) || "";
-      const preview=$("selectedPetPreview"); if(pet){preview.hidden=false;preview.innerHTML=`${pet.photo?`<img src="${escapeHTML(pet.photo)}" alt="${escapeHTML(pet.name)}">`:`<span>🐾</span>`}<strong>${escapeHTML(pet.name)}</strong><small>${escapeHTML(pet.type||"Pet")} · ${escapeHTML(pet.breed||"Breed not set")} · ${escapeHTML(pet.age||"Age not set")}</small>`;}else{preview.hidden=true;preview.innerHTML="";}
+      const preview=$("selectedPetPreview"); if(pet){preview.hidden=false;preview.innerHTML=`${pet.photo?`<img src="${escapeHTML(imageUrl(pet.photo))}" alt="${escapeHTML(pet.name)}" onerror="this.replaceWith(document.createTextNode('🐾'))">`:`<span>🐾</span>`}<strong>${escapeHTML(pet.name)}</strong><small>${escapeHTML(pet.type||"Pet")} · ${escapeHTML(pet.breed||"Breed not set")} · ${escapeHTML(pet.age||"Age not set")}</small>`;}else{preview.hidden=true;preview.innerHTML="";}
     };
   }
   function timeToMinutes(value) { const [h,m] = String(value || "0:0").split(":").map(Number); return h*60+m; }

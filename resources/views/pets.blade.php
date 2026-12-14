@@ -112,6 +112,11 @@
 (() => {
     const token = localStorage.getItem('token');
     const loginUrl = @json(route('login'));
+    let sessionUser = {};
+    try { sessionUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
+    const role = localStorage.getItem('role') || sessionUser.role;
+    if (role === 'admin') { window.location.replace(@json(url('/admin/dashboard'))); return; }
+    if (role === 'pet_sitter') { window.location.replace(@json(url('/sitter/dashboard'))); return; }
     const list = document.getElementById('petList');
     const count = document.getElementById('petCount');
     const message = document.getElementById('petMessage');

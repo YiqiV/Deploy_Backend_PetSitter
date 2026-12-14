@@ -187,7 +187,7 @@ class BookingController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate(['status' => 'required|in:Upcoming,Active,Completed,Complete,Cancelled']);
-        $booking = Booking::findOrFail($id);
+        $booking = Booking::where('sitter_id', $request->user()->id)->findOrFail($id);
         $booking->status = $request->status === 'Complete' ? 'Completed' : $request->status;
         $booking->save();
         return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui', 'data' => $booking]);
@@ -196,16 +196,23 @@ class BookingController extends Controller
     public function updateNotes(Request $request, $id)
     {
         $request->validate(['notes' => 'required|string']);
-        $booking = Booking::findOrFail($id);
+        $booking = Booking::where('sitter_id', $request->user()->id)->findOrFail($id);
         $newNote = '[' . now()->format('H:i') . '] ' . $request->notes;
         $booking->notes = $booking->notes ? $booking->notes . "\n\n" . $newNote : $newNote;
         $booking->save();
         return response()->json(['success' => true, 'message' => 'Catatan disimpan']);
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $booking = Booking::with(['owner', 'sitter', 'pet', 'payment'])->findOrFail($id);
+        abort_unless(
+            $request->user()->role === 'admin'
+                || $booking->owner_id === $request->user()->id
+                || $booking->sitter_id === $request->user()->id,
+            404
+        );
+
         return response()->json(['success' => true, 'data' => $booking]);
     }
 

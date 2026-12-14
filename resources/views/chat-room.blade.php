@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PetCare | Chat Room</title>
-  <link rel="stylesheet" href="../css/global.css">
-  <link rel="stylesheet" href="../css/component.css">
-  <link rel="stylesheet" href="../css/messages.css">
+  <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/component.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/messages.css') }}">
 </head>
 <body>
   <main class="shell messages-shell room-shell">
     <header class="room-topbar">
-      <a class="back-to-inbox" href="messages.html" aria-label="Back to messages">←</a>
+      <a class="back-to-inbox" href="{{ url('/messages') }}" aria-label="Back to messages">←</a>
       <div><h1>Chat Room</h1><p class="sub">Your conversation</p></div>
     </header>
 
     <section class="chat-panel room-chat-panel">
       <header class="chat-header">
-        <img id="chatAvatar" src="../assets/evanluca.jpe" alt="Sitter" onerror="this.style.display='none'">
+        <img id="chatAvatar" src="" alt="Conversation participant" hidden>
         <div class="chat-person"><h2 id="chatName">Kurniawan Hendra</h2><p id="chatStatus"><span class="online-dot"></span> Online · Milo's Sitter</p></div>
         <span class="chat-paw">🐾</span>
       </header>
@@ -33,34 +33,154 @@
   </main>
 
   <nav class="bottom-nav">
-    <a href="home.html"><span class="navicon">⌂</span>Home</a>
-    <a href="my-booking.html"><span class="navicon">▣</span>Booking</a>
-    <a href="pets.html"><span class="navicon">🐾</span>My Pets</a>
-    <a class="active" href="messages.html"><span class="navicon">✉</span>Message</a>
-    <a href="my-profile.html"><span class="navicon">♙</span>Profile</a>
+    <a href="{{ url('/home') }}"><span class="navicon">⌂</span>Home</a>
+    <a href="{{ url('/my-booking') }}"><span class="navicon">▣</span>Booking</a>
+    <a href="{{ url('/pets') }}"><span class="navicon">🐾</span>My Pets</a>
+    <a class="active" href="{{ url('/messages') }}"><span class="navicon">✉</span>Message</a>
+    <a href="{{ url('/my-profile') }}"><span class="navicon">♙</span>Profile</a>
   </nav>
 
-<script src="../js/petcare-state.js"></script>
 <script>
 (() => {
- const $=id=>document.getElementById(id); const params=new URLSearchParams(location.search); const bookingId=params.get('booking'), isSupport=params.get('support')==='1';
- const bookings=window.PetCareState.getBookings(); const booking=bookings.find(b=>String(b.id)===String(bookingId));
- const isActive=isSupport || (booking && window.PetCareState.bookingStatus(booking)==='Active');
- const form=$('chatForm'), input=$('messageInput');
- function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- if(isSupport){$('chatName').textContent='PetCare Customer Service';$('chatStatus').innerHTML='<span class="online-dot"></span> Demo support chat';$('chatAvatar').src='../assets/splash.png';$('chatPetContext').textContent='Customer Service · Pet Owner support';$('chatNote').textContent='Messages are stored in this browser as a customer service demo.';const supportKey='petcareCustomerServiceChat_'+String((JSON.parse(localStorage.getItem('petcareMockupCurrentUser')||'{}').id)||'guest');let support=JSON.parse(localStorage.getItem(supportKey)||'[]');chat={messages:support};$('chatForm').addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;chat.messages.push({mine:true,text,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});localStorage.setItem(supportKey,JSON.stringify(chat.messages));input.value='';renderSupport();});function renderSupport(){$('chatArea').innerHTML=chat.messages.map(m=>`<div class="message-row ${m.mine?'mine':''}"><div class="message-bubble ${m.mine?'mine':''}">${m.photo?`<img class="chat-photo" src="${m.photo}" alt="Foto">`:''}${m.text?`<p>${esc(m.text)}</p>`:''}<time>${esc(m.time)}</time></div></div>`).join('');$('chatArea').scrollTop=$('chatArea').scrollHeight;}$('sendSchedule').hidden=true;$('careScheduleInput').parentElement.hidden=true;$('chatPhotoInput').addEventListener('change',()=>{const f=$('chatPhotoInput').files?.[0];if(!f||!f.type.startsWith('image/')||f.size>2*1024*1024){alert('Choose an image up to 2 MB.');return;}const rd=new FileReader();rd.onload=()=>{chat.messages.push({mine:true,photo:rd.result,text:'Lampiran foto',time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});localStorage.setItem(supportKey,JSON.stringify(chat.messages));renderSupport();};rd.readAsDataURL(f);});renderSupport();return;}
- if(!isActive){ $('chatName').textContent=booking?.sitterName||'Conversation ended'; $('chatStatus').textContent=booking?'Booking completed or not active':'No active booking'; $('chatPetContext').textContent=booking?`${booking.pet} · ${booking.service}`:'A chat opens automatically when a booking becomes active.'; $('chatArea').innerHTML='<div class="empty-state"><div class="empty-icon">🔒</div><h3>Chat unavailable</h3><p>Chat can only be used during an active booking. It closes automatically when the booking ends.</p><a class="btn secondary" href="messages.html">Back to Messages</a></div>'; input.disabled=true; form.querySelector('button').disabled=true; $('chatNote').textContent='This conversation is closed.'; return; }
- const chats=window.PetCareState.getChats(); let chat=window.PetCareState.chatFor(booking); const avatar=window.PetCareState.sitterPhoto(booking.sitterName);
- $('chatName').textContent=booking.sitterName||'Pet Sitter'; $('chatStatus').innerHTML='<span class="online-dot"></span> Active booking'; $('chatAvatar').src=avatar; $('chatAvatar').alt=booking.sitterName||'Pet sitter'; $('chatPetContext').textContent=`${booking.pet} · ${booking.service}`;
- function render(){ $('chatArea').innerHTML=chat.messages.map(m=>`<div class="message-row ${m.mine?'mine':''}"><div class="message-bubble ${m.mine?'mine':''}">${m.photo?`<img class="chat-photo" src="${m.photo}" alt="Foto kabar hewan">`:''}${m.text?`<p>${esc(m.text)}</p>`:''}<time>${esc(m.time)}</time></div></div>`).join(''); $('chatArea').scrollTop=$('chatArea').scrollHeight; }
- form.addEventListener('submit',e=>{e.preventDefault(); const fresh=window.PetCareState.getBookings().find(b=>String(b.id)===String(bookingId)); if(!fresh || window.PetCareState.bookingStatus(fresh)!=='Active'){input.disabled=true;form.querySelector('button').disabled=true;$('chatNote').textContent='Booking ended. This chat is now closed.';return;} const text=input.value.trim(); if(!text)return; const now=new Date(); chat.messages.push({mine:true,text,time:now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}); chats[booking.id]=chat; window.PetCareState.saveChats(chats); input.value=''; render(); });
+  const $ = id => document.getElementById(id);
+  const token = localStorage.getItem('token');
+  let user = {};
+  try { user = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
+  const role = localStorage.getItem('role') || user.role;
+  const bookingId = new URLSearchParams(location.search).get('booking');
+  const loginUrl = @json(url('/login'));
+  const inboxUrl = @json(url('/messages'));
+  const form = $('chatForm');
+  const input = $('messageInput');
+  const sendButton = form.querySelector('[type="submit"]');
+  const photoInput = $('chatPhotoInput');
+  photoInput.disabled = true;
+  photoInput.parentElement.hidden = true;
 
- function addMessage(payload){const now=new Date();chat.messages.push({...payload,mine:true,time:now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});chats[booking.id]=chat;window.PetCareState.saveChats(chats);render();}
- $('chatPhotoInput').addEventListener('change',()=>{const file=$('chatPhotoInput').files?.[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>2*1024*1024){alert('Choose an image up to 2 MB.');$('chatPhotoInput').value='';return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,img.width*scale);c.height=Math.max(1,img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);addMessage({text:'Sent a pet update photo',photo:c.toDataURL('image/jpeg',.7)});};img.src=reader.result;};reader.readAsDataURL(file);});
- $('sendSchedule').addEventListener('click',()=>{const value=$('careScheduleInput').value.trim();if(!value){alert('Please enter the pet care schedule first.');return;}addMessage({text:'Pet care schedule: '+value});$('careScheduleInput').value='';});
- render();
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+  const avatarUrl = photo => {
+    const path = String(photo || '').trim();
+    if (!path) return '';
+    if (/^(https?:|data:|blob:)/i.test(path) || path.startsWith('/')) return path;
+    return `/storage/${path.replace(/^storage\//, '')}`;
+  };
+
+  function closed(message) {
+    $('chatArea').innerHTML = `<div class="empty-state"><div class="empty-icon">🔒</div><h3>Chat unavailable</h3><p>${esc(message)}</p><a class="btn secondary" href="${inboxUrl}">Back to Messages</a></div>`;
+    input.disabled = true;
+    sendButton.disabled = true;
+    $('sendSchedule').disabled = true;
+    $('careScheduleInput').disabled = true;
+    $('chatNote').textContent = 'This conversation is closed.';
+  }
+
+  async function request(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${token}`,
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+      location.replace(loginUrl);
+      throw new Error('Please log in again.');
+    }
+    if (!response.ok) throw new Error(result.message || 'Chat gagal dimuat.');
+    return result.data;
+  }
+
+  let activeBooking = null;
+  let latestMessageId = 0;
+  function renderMessages(messages) {
+    $('chatArea').innerHTML = messages.length ? messages.map(message => {
+      const mine = String(message.sender_id) === String(user.id);
+      const createdAt = message.created_at ? new Date(message.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+      return `<div class="message-row ${mine ? 'mine' : ''}"><div class="message-bubble ${mine ? 'mine' : ''}"><p>${esc(message.message)}</p><time>${esc(createdAt)}</time></div></div>`;
+    }).join('') : '<div class="empty-state"><p>Belum ada pesan. Kirim pesan pertama untuk memulai percakapan.</p></div>';
+    $('chatArea').scrollTop = $('chatArea').scrollHeight;
+    latestMessageId = Math.max(latestMessageId, ...messages.map(message => Number(message.id) || 0));
+  }
+
+  async function loadMessages() {
+    if (!activeBooking || activeBooking.status !== 'Active') return;
+    const messages = await request(`/api/messages?booking_id=${encodeURIComponent(bookingId)}`);
+    renderMessages(Array.isArray(messages) ? messages : []);
+  }
+
+  async function init() {
+    if (!token) { location.replace(loginUrl); return; }
+    if (!['pet_owner', 'owner', 'pet_sitter'].includes(role)) {
+      location.replace(role === 'admin' ? @json(url('/admin/dashboard')) : loginUrl);
+      return;
+    }
+    if (!bookingId) { closed('Pilih chat dari daftar percakapan terlebih dahulu.'); return; }
+
+    try {
+      const bookingResult = await request(`/api/bookings/${encodeURIComponent(bookingId)}`);
+      activeBooking = bookingResult?.data || bookingResult;
+      if (!activeBooking || (String(activeBooking.owner_id) !== String(user.id) && String(activeBooking.sitter_id) !== String(user.id))) {
+        closed('Akun ini bukan bagian dari booking tersebut.');
+        return;
+      }
+      if (activeBooking.status !== 'Active') {
+        $('chatName').textContent = role === 'pet_sitter' ? (activeBooking.owner?.name || 'Pet Owner') : (activeBooking.sitter?.name || 'Pet Sitter');
+        $('chatPetContext').textContent = `${activeBooking.pet?.name || 'Pet'} · ${activeBooking.service || 'PetCare'}`;
+        closed('Chat hanya tersedia saat booking sedang berlangsung.');
+        return;
+      }
+
+      const counterpart = role === 'pet_sitter' ? activeBooking.owner : activeBooking.sitter;
+      $('chatName').textContent = counterpart?.name || (role === 'pet_sitter' ? 'Pet Owner' : 'Pet Sitter');
+      $('chatStatus').innerHTML = '<span class="online-dot"></span> Active booking';
+      $('chatPetContext').textContent = `${activeBooking.pet?.name || 'Pet'} · ${activeBooking.service || 'PetCare'}`;
+      const photo = avatarUrl(counterpart?.photo);
+      if (photo) { $('chatAvatar').src = photo; $('chatAvatar').hidden = false; }
+      await loadMessages();
+    } catch (error) {
+      closed(error.message || 'Percakapan gagal dimuat.');
+      return;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message || !activeBooking || activeBooking.status !== 'Active') return;
+      sendButton.disabled = true;
+      try {
+        await request('/api/messages', {
+          method: 'POST',
+          body: JSON.stringify({ booking_id: bookingId, message })
+        });
+        input.value = '';
+        await loadMessages();
+      } catch (error) {
+        alert(error.message || 'Pesan gagal dikirim.');
+      } finally {
+        sendButton.disabled = false;
+      }
+    });
+
+    $('sendSchedule').addEventListener('click', async () => {
+      const schedule = $('careScheduleInput').value.trim();
+      if (!schedule) { alert('Masukkan jadwal perawatan terlebih dahulu.'); return; }
+      input.value = `Jadwal perawatan hewan: ${schedule}`;
+      form.requestSubmit();
+      $('careScheduleInput').value = '';
+    });
+
+    window.setInterval(() => loadMessages().catch(() => {}), 5000);
+  }
+
+  init();
 })();
 </script>
-<script src="../js/petcare-language.js"></script>
+<script src="{{ asset('js/petcare-language.js') }}"></script>
 </body>
 </html>

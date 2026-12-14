@@ -45,10 +45,15 @@
   const LOGIN_URL = "{{ route('login') }}";
 
   const token = localStorage.getItem('token');
+  let sessionUser = {};
+  try { sessionUser = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
+  const role = localStorage.getItem('role') || sessionUser.role;
+  if (role === 'admin') { location.replace(@json(url('/admin/dashboard'))); return; }
+  if (role === 'pet_sitter') { location.replace(@json(url('/sitter/profile'))); return; }
   if (!token) { location.href = LOGIN_URL; return; }
 
   const authHeaders = { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token };
-  let user = {};
+  let user = sessionUser;
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -81,8 +86,9 @@
   function renderUser() {
     $('profileName').textContent = user.name || 'PetCare User';
     $('profileEmail').textContent = user.email || '';
-    if (user.photo_url) {
-      avatarImg.src = user.photo_url;
+    const photoUrl = user.photo_url || (user.photo ? `{{ url('/storage') }}/${String(user.photo).split('/').filter(Boolean).join('/')}` : '');
+    if (photoUrl) {
+      avatarImg.src = photoUrl;
       avatarImg.hidden = false;
       avatarFallback.hidden = true;
     } else {
@@ -107,7 +113,11 @@
     $('activeChatCount').textContent = user.active_chats_count ?? 0;
   }
 
-  api('/profile').then(data => { user = data; renderUser(); }).catch(() => {});
+  renderUser();
+  api('/profile').then(data => { user = { ...sessionUser, ...data }; renderUser(); }).catch(error => {
+    const footnote = document.querySelector('.profile-footnote');
+    if (footnote) footnote.textContent = `Profil ditampilkan dari sesi login; sinkronisasi gagal: ${error.message}`;
+  });
 
   // ---------- Ganti foto ----------
   $('profileAvatarButton').addEventListener('click', () => photoInput.click());

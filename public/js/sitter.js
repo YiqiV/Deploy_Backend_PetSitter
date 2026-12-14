@@ -11,14 +11,15 @@ if (!token) {
 let sitterName = user.name || 'Pet Sitter';
 let sitterEmail = user.email || 'sitter@petcare.id';
 let sitterProfile = {};
+let sitterLoadError = '';
 
 let pets = []; 
 
 let currentFilter = 'Semua';
 const $ = s => document.querySelector(s);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : 'upcoming';
-const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : 'Akan Datang';
+const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : s === 'Cancelled' ? 'cancelled' : 'upcoming';
+const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : s === 'Cancelled' ? 'Dibatalkan' : 'Akan Datang';
 
 async function loadSitterData() {
     try {
@@ -28,27 +29,50 @@ async function loadSitterData() {
                 'Accept': 'application/json'
             }
         });
-        if (res.ok) {
-            const json = await res.json();
-            pets = json.data.map(b => ({
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+            localStorage.removeItem('token');
+            window.location.replace('/login');
+            return;
+        }
+        if (!res.ok) throw new Error(json.message || 'Daftar pesanan gagal dimuat.');
+        {
+            pets = (json.data || []).map(b => {
+                const rawStatus = String(b.status || 'Upcoming').toLowerCase();
+                const status = ['complete', 'completed'].includes(rawStatus) ? 'Complete'
+                    : rawStatus === 'active' ? 'Active'
+                    : rawStatus === 'cancelled' ? 'Cancelled' : 'Upcoming';
+                const photo = b.pet?.photo_url || b.pet?.photo || '';
+                const photoUrl = !photo || /^(https?:|data:|blob:|\/)/i.test(photo)
+                    ? photo
+                    : `/storage/${String(photo).replace(/^storage\//, '')}`;
+                return ({
                 id: b.id,
                 pet: b.pet ? b.pet.name : 'Hewan',
-                kind: b.pet ? b.pet.type : '-',
+                kind: b.pet ? (b.pet.type || b.pet.species || '-') : '-',
                 breed: b.pet ? b.pet.breed : '-',
                 age: b.pet ? b.pet.age : '-',
-                emoji: '🐾', 
+                weight: b.pet ? b.pet.weight : '-',
+                photo: photoUrl,
+                health: b.pet ? b.pet.health : '',
+                behavior: b.pet ? b.pet.behavior : '',
+                emoji: '🐾',
                 service: b.service,
                 date: b.start_date,
                 time: b.start_time + ' - ' + b.end_time,
-                status: b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1).toLowerCase() : 'Upcoming',
+                status,
                 owner: b.owner ? b.owner.name : '-',
                 phone: b.owner ? b.owner.phone : '-',
-                location: 'Pet Care House',
-                needs: '-',
+                location: b.owner?.address || (String(b.service).includes('Pet Care House') ? 'Pet Care House' : 'Alamat belum diatur'),
+                needs: b.pet?.health || 'Tidak ada kebutuhan khusus yang dicatat.',
+                paymentStatus: b.payment?.status || 'Menunggu Pembayaran',
                 notes: b.notes || '-'
-            }));
+            });
+            });
+            sitterLoadError = '';
         }
     } catch (e) {
+        sitterLoadError = e.message || 'Daftar pesanan gagal dimuat.';
         console.error("Gagal mengambil data:", e);
     }
 }
@@ -152,7 +176,7 @@ function shell(active, title, sub, body) {
 
 function bookingCard(b) {
     return `<article class="booking-card">
-        <div class="pet-thumb">${b.emoji}</div>
+        <div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">` : b.emoji}</div>
         <div class="booking-main">
             <h4>${b.pet} <span class="muted">· ${b.kind}</span></h4>
             <div class="booking-meta">
@@ -207,15 +231,16 @@ function dashboard() {
 }
 
 function bookings() {
-    let tabs = ['Semua', 'Upcoming', 'Active', 'Complete'];
+    let tabs = ['Semua', 'Upcoming', 'Active', 'Complete', 'Cancelled'];
     shell('/sitter/bookings', 'Daftar Pesanan', 'Kelola booking yang telah ditugaskan kepada Anda.', `
         <section class="panel">
             <div class="toolbar">
                 <div class="tabs">
-                    ${tabs.map(t => `<button class="tab ${currentFilter === t ? 'active' : ''}" data-filter="${t}">${t === 'Semua' ? 'Semua' : t === 'Upcoming' ? 'Akan Datang' : t === 'Active' ? 'Berlangsung' : 'Selesai'} <span>${t === 'Semua' ? pets.length : pets.filter(p => p.status === t).length}</span></button>`).join('')}
+                    ${tabs.map(t => `<button class="tab ${currentFilter === t ? 'active' : ''}" data-filter="${t}">${t === 'Semua' ? 'Semua' : t === 'Upcoming' ? 'Akan Datang' : t === 'Active' ? 'Berlangsung' : t === 'Cancelled' ? 'Dibatalkan' : 'Selesai'} <span>${t === 'Semua' ? pets.length : pets.filter(p => p.status === t).length}</span></button>`).join('')}
                 </div>
                 <input class="search" id="search" placeholder="Cari nama hewan atau ID booking...">
             </div>
+            ${sitterLoadError ? `<div class="notice">${escapeHtml(sitterLoadError)}</div>` : ''}
             <div class="booking-list" id="booking-list">${renderBookingList()}</div>
         </section>
     `);
@@ -240,22 +265,24 @@ function detail() {
         <section class="detail-grid">
             <div class="panel">
                 <div class="panel-head"><h3>Informasi Hewan</h3><span class="status ${statusClass(b.status)}">${statusLabel(b.status)}</span></div>
-                <div class="pet-profile"><div class="pet-thumb">${b.emoji}</div><div><h3 style="margin:0 0 5px">${b.pet}</h3><div class="muted">${b.kind} · ${b.breed} · ${b.age}</div></div></div>
+                <div class="pet-profile"><div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">` : b.emoji}</div><div><h3 style="margin:0 0 5px">${escapeHtml(b.pet)}</h3><div class="muted">${escapeHtml(b.kind)} · ${escapeHtml(b.breed)} · ${escapeHtml(b.age)}</div></div></div>
                 <h4 class="section-title">Detail Perawatan</h4>
                 <div class="info-grid">
                     <div class="info-item"><small>Jenis layanan</small><b>${b.service}</b></div>
                     <div class="info-item"><small>Tanggal</small><b>${b.date}</b></div>
-                    <div class="info-item"><small>Waktu / Durasi</small><b>${b.time}</b></div>
-                    <div class="info-item"><small>Lokasi</small><b>${b.location}</b></div>
+                    <div class="info-item"><small>Waktu / Durasi</small><b>${escapeHtml(b.time)}</b></div>
+                    <div class="info-item"><small>Lokasi</small><b>${escapeHtml(b.location)}</b></div>
                 </div>
-                <h4 class="section-title">Kebutuhan Khusus</h4><p class="muted">${b.needs}</p>
-                <h4 class="section-title">Catatan Pet Owner</h4><p class="muted">${b.notes}</p>
+                <h4 class="section-title">Berat</h4><p class="muted">${escapeHtml(b.weight ? `${b.weight} kg` : '-')}</p>
+                <h4 class="section-title">Kesehatan, alergi &amp; obat</h4><p class="muted">${escapeHtml(b.needs)}</p>
+                <h4 class="section-title">Perilaku &amp; rutinitas</h4><p class="muted">${escapeHtml(b.behavior || 'Tidak ada catatan.')}</p>
+                <h4 class="section-title">Catatan Pet Owner</h4><p class="muted">${escapeHtml(b.notes)}</p>
             </div>
             <div class="panel">
                 <h3>Informasi Pet Owner</h3>
-                <h4 style="margin:17px 0 5px;font-size:14px">${b.owner}</h4>
+                <h4 style="margin:17px 0 5px;font-size:14px">${escapeHtml(b.owner)}</h4>
                 <div class="muted">Pet Owner</div>
-                <div class="notice">☎ &nbsp; ${b.phone}</div>
+                <div class="notice">☎ &nbsp; ${escapeHtml(b.phone)}</div>
                 <div class="notice">⌖ &nbsp; ${b.location}</div>
                 <h4 class="section-title">Perbarui Status Perawatan</h4>
                 <p class="muted">Perubahan status akan terlihat pada monitoring booking.</p>
@@ -361,28 +388,21 @@ function careNotes() {
 }
 
 function messages() {
-    shell('/sitter/messages', 'Message', 'Percakapan hanya tersedia untuk Pet Owner dengan booking terkait.', `
-        <section class="panel chat-layout">
-            <div class="chat-list">
-                <div class="panel-head"><h3>Percakapan</h3></div>
-                ${pets.map((b, i) => `<div class="chat-person ${i === 0 ? 'selected' : ''}" data-chat="${i}"><div class="avatar">${b.owner[0]}</div><div><b style="font-size:12px">${b.owner}</b><div class="muted">${b.pet} · ${b.id}</div></div></div>`).join('')}
-            </div>
-            <div class="chat-body">
-                <div class="chat-head" id="chat-title">Pilih percakapan</div>
-                <div class="chat-messages" id="chat-messages"><div class="bubble">Silakan pilih kontak di sebelah kiri.</div></div>
-                <form class="chat-compose" id="chat-form"><input id="chat-input" placeholder="Tulis pesan terkait perawatan..." required><button class="btn">Kirim</button></form>
-            </div>
+    const activeBookings = pets.filter(booking => booking.status === 'Active');
+    shell('/sitter/messages', 'Message', 'Percakapan tersimpan pada booking yang sedang berlangsung.', `
+        <section class="panel">
+            <div class="panel-head"><h3>Percakapan aktif</h3><span class="muted">${activeBookings.length} chat</span></div>
+            ${sitterLoadError ? `<div class="notice">${escapeHtml(sitterLoadError)}</div>` : ''}
+            ${activeBookings.length ? `<div class="booking-list">${activeBookings.map(booking => `
+                <article class="booking-card">
+                    <div class="pet-thumb">${escapeHtml(booking.owner.slice(0, 1).toUpperCase())}</div>
+                    <div class="booking-main"><h4>${escapeHtml(booking.owner)}</h4>
+                        <div class="booking-meta"><span>${escapeHtml(booking.pet)} · ${escapeHtml(booking.service)}</span><span>Booking #${escapeHtml(booking.id)}</span></div>
+                    </div>
+                    <a class="btn secondary" href="/chat-room?booking=${encodeURIComponent(booking.id)}">Buka chat →</a>
+                </article>`).join('')}</div>` : '<div class="empty">Belum ada chat. Percakapan muncul saat booking berstatus Berlangsung.</div>'}
         </section>
     `);
-    document.querySelectorAll('[data-chat]').forEach(el => el.onclick = () => {
-        document.querySelectorAll('[data-chat]').forEach(x => x.classList.remove('selected')); el.classList.add('selected');
-        let b = pets[+el.dataset.chat]; $('#chat-title').textContent = b.owner + ' · Booking ' + b.id;
-        $('#chat-messages').innerHTML = `<div class="bubble">Halo, ada informasi terbaru tentang ${b.pet}?</div>`;
-    });
-    $('#chat-form').onsubmit = e => {
-        e.preventDefault(); let v = $('#chat-input').value.trim();
-        if (v) { $('#chat-messages').insertAdjacentHTML('beforeend', `<div class="bubble mine"></div>`); $('#chat-messages').lastElementChild.textContent = v; $('#chat-input').value = '' }
-    }
 }
 
 function profile() {
