@@ -2,37 +2,60 @@
 
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| ROUTE UMUM (Pet Owner & Public)
+|--------------------------------------------------------------------------
+*/
 Route::view('/', 'splash')->name('splash');
 Route::view('/login', 'login')->name('login');
 Route::view('/register', 'register')->name('register');
 Route::view('/home', 'home')->name('home');
 Route::view('/notifications', 'notifications')->name('notifications');
+
 Route::get('/pets', function () {
     return view('pets', ['pets' => collect()]);
 })->name('pets');
+
 Route::view('/pet-profile', 'pet-profile')->name('pet-profile');
 Route::view('/find-sitter', 'find-sitter')->name('find-sitter');
 Route::view('/my-booking', 'my-booking')->name('bookings');
 Route::view('/messages', 'messages')->name('messages');
+Route::view('/chat-room', 'chat-room')->name('chat-room');
+Route::view('/payment', 'payment')->name('payment');
 Route::view('/my-profile', 'my-profile')->name('profile');
-Route::view('/sitter/dashboard', 'sitter.dashboard')->name('sitter.dashboard');
 
-// RUTE ADMIN
-Route::view('/admin/dashboard', 'admin.dashboard')->name('admin.dashboard');
-Route::view('/admin/bookings', 'admin.dashboard')->name('admin.bookings');
-Route::view('/admin/users', 'admin.dashboard')->name('admin.users');
-Route::view('/admin/sitters', 'admin.dashboard')->name('admin.sitters');
-Route::view('/admin/services', 'admin.dashboard')->name('admin.services');
-Route::view('/admin/schedule', 'admin.dashboard')->name('admin.schedule');
-Route::view('/admin/payments', 'admin.dashboard')->name('admin.payments');
-Route::view('/admin/refunds', 'admin.dashboard')->name('admin.refunds');
-Route::view('/admin/reports', 'admin.dashboard')->name('admin.reports');
+/*
+|--------------------------------------------------------------------------
+| ROUTE ADMIN
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::view('/login', 'Admin.admin-login')->name('login');
+    Route::view('/dashboard', 'Admin.admin-dashboard')->name('dashboard');
+    Route::view('/bookings', 'Admin.admin-bookings')->name('bookings');
+    Route::view('/users', 'Admin.admin-users')->name('users');
+    Route::view('/sitters', 'Admin.admin-sitters')->name('sitters');
+    Route::view('/services', 'Admin.admin-services')->name('services');
+    Route::view('/schedule', 'Admin.admin-schedule')->name('schedule');
+    Route::view('/payments', 'Admin.admin-payments')->name('payments');
+    Route::view('/refunds', 'Admin.admin-refunds')->name('refunds');
+    Route::view('/reports', 'Admin.admin-reports')->name('reports');
+    Route::view('/settings', 'Admin.admin-settings')->name('settings');
+    Route::view('/sitter-links', 'Admin.admin-sitter-links')->name('sitter-links');
+});
 
-// RUTE PET SITTER
-Route::view('/sitter/dashboard', 'sitter.dashboard')->name('sitter.dashboard');
-Route::view('/sitter/bookings', 'sitter.bookings')->name('sitter.bookings');
-Route::view('/sitter/booking-detail', 'sitter.bookings')->name('sitter.booking-detail');
-Route::view('/sitter/schedule', 'sitter.schedule')->name('sitter.schedule');
-Route::view('/sitter/care-notes', 'sitter.care-notes')->name('sitter.care-notes');
-Route::view('/sitter/messages', 'sitter.messages')->name('sitter.messages');
-Route::view('/sitter/profile', 'sitter.profile')->name('sitter.profile');
+/*
+|--------------------------------------------------------------------------
+| ROUTE PET SITTER
+|--------------------------------------------------------------------------
+*/
+Route::prefix('sitter')->name('sitter.')->group(function () {
+    Route::view('/dashboard', 'sitter.dashboard')->name('dashboard');
+    Route::view('/bookings', 'sitter.bookings')->name('bookings');
+    Route::view('/booking-detail', 'sitter.bookings')->name('booking-detail');
+    Route::view('/schedule', 'sitter.schedule')->name('schedule');
+    Route::view('/care-notes', 'sitter.care-notes')->name('care-notes');
+    Route::view('/messages', 'sitter.messages')->name('messages');
+    Route::view('/profile', 'sitter.profile')->name('profile');
+});

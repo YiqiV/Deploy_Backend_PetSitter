@@ -150,16 +150,94 @@
   })
   .catch(err => console.error(err));
 
-  const petList = $("homePetList");
-  petList.innerHTML = `
-    <a class="add-pet-card" href="{{ url('/pets') }}">
-      <span class="add-pet-icon">＋</span>
-      <span>
-        <strong>Add your first pet</strong>
-        <small class="sub">Create your pet profile</small>
-      </span>
-    </a>
-  `;
+const petList = $("homePetList");
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[char]));
+
+async function loadHomePets() {
+  try {
+    const response = await fetch('/api/pets', {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json'
+      }
+    });
+
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+      window.location.replace("{{ url('/login') }}");
+      return;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || 'Data hewan gagal dimuat.');
+    }
+
+    const pets = result.data || [];
+    const icons = {
+      Dog: '🐶',
+      Cat: '🐱',
+      Bird: '🐦',
+      Rabbit: '🐰',
+      Other: '🐾'
+    };
+
+    if (pets.length === 0) {
+      petList.innerHTML = `
+        <a class="add-pet-card" href="{{ url('/pets') }}">
+          <span class="add-pet-icon">＋</span>
+          <span>
+            <strong>Add your first pet</strong>
+            <small class="sub">Create your pet profile</small>
+          </span>
+        </a>
+      `;
+      return;
+    }
+
+    const cards = pets.slice(0, 3).map(pet => {
+      const image = pet.photo_url
+        ? `<img src="${escapeHtml(pet.photo_url)}" alt="${escapeHtml(pet.name)}">`
+        : (icons[pet.species] || '🐾');
+
+      return `
+        <a class="home-pet-card"
+          href="{{ url('/pet-profile') }}?id=${encodeURIComponent(pet.id)}">
+          <span class="home-pet-image">${image}</span>
+          <span class="home-pet-info">
+            <h3>${escapeHtml(pet.name)}</h3>
+            <p class="sub">${escapeHtml(pet.breed || pet.species)} · ${escapeHtml(pet.age)}</p>
+          </span>
+          <span class="home-pet-arrow">›</span>
+        </a>
+      `;
+    }).join('');
+
+    petList.innerHTML = cards + `
+      <a class="add-pet-card" href="{{ url('/pets') }}">
+        <span class="add-pet-icon">＋</span>
+        <span>
+          <strong>Add another pet</strong>
+          <small class="sub">Manage your pet profiles</small>
+        </span>
+      </a>
+    `;
+  } catch (error) {
+    petList.innerHTML = `
+      <div class="card">${escapeHtml(error.message)}</div>
+    `;
+  }
+}
+
+loadHomePets();
 
   const defaultServices = [
     {id:'SRV-001',name:'Drop-in Visit',description:'Pet sitter datang ke rumah pemilik untuk memberi makan, menemani, bermain, dan memastikan kebutuhan dasar hewan terpenuhi.',price:75000,features:'Dilakukan di rumah pemilik · Perawatan 1–5 jam',terms:'1–5 jam · 07.00–17.00'},

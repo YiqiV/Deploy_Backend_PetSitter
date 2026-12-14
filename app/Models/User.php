@@ -36,7 +36,7 @@ class User extends Authenticatable
         ];
     }
 
-     public function pets()
+    public function pets()
     {
         return $this->hasMany(Pet::class, 'user_id');
     }
