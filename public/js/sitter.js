@@ -8,14 +8,16 @@ if (!token) {
     window.location.replace(role === 'admin' ? '/admin/dashboard' : '/home');
 }
 
-const sitterName = user.name || 'Pet Sitter';
-const sitterEmail = user.email || 'sitter@petcare.id';
+let sitterName = user.name || 'Pet Sitter';
+let sitterEmail = user.email || 'sitter@petcare.id';
+let sitterProfile = {};
 
 // Data akan diisi dari API
 let pets = []; 
 
 let currentFilter = 'Semua';
 const $ = s => document.querySelector(s);
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : 'upcoming';
 const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : 'Akan Datang';
 
@@ -53,6 +55,25 @@ async function loadSitterData() {
         }
     } catch (e) {
         console.error("Gagal mengambil data:", e);
+    }
+}
+
+async function loadSitterProfile() {
+    try {
+        const response = await fetch('/api/sitter/profile', {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/json'
+            }
+        });
+
+        if (!response.ok) throw new Error('Profil Pet Sitter gagal dimuat.');
+        const result = await response.json();
+        sitterProfile = result.data || {};
+        sitterName = sitterProfile.name || sitterName;
+        sitterEmail = sitterProfile.email || sitterEmail;
+    } catch (error) {
+        console.error('Gagal mengambil profil Pet Sitter:', error);
     }
 }
 
@@ -358,20 +379,33 @@ function messages() {
 }
 
 function profile() {
+    const isAvailable = sitterProfile.is_available === null || sitterProfile.is_available === undefined
+        ? true
+        : Boolean(Number(sitterProfile.is_available));
+    const photo = sitterProfile.photo_url
+        ? `<img src="${escapeHtml(sitterProfile.photo_url)}" alt="Foto ${escapeHtml(sitterName)}">`
+        : escapeHtml(sitterName.charAt(0).toUpperCase());
+
     shell('/sitter/profile', 'Profile', 'Informasi akun Pet Sitter Anda.', `
         <section class="profile-layout">
             <div class="profile-card">
-                <div class="profile-big">${sitterName[0]}</div>
-                <h3>${sitterName}</h3>
+                <div class="profile-big">${photo}</div>
+                <h3>${escapeHtml(sitterName)}</h3>
                 <div class="muted">Pet Sitter</div>
-                <span class="status complete" style="margin-top:14px">Akun Aktif</span>
+                <span class="status ${isAvailable ? 'complete' : 'upcoming'}" style="margin-top:14px">${isAvailable ? 'Tersedia untuk booking' : 'Tidak tersedia'}</span>
             </div>
             <div class="panel">
                 <div class="panel-head"><h3>Informasi Akun</h3><span class="muted">Dikelola oleh Admin</span></div>
-                <div class="field"><label>Nama Pet Sitter</label><input value="${sitterName}" readonly></div>
-                <div class="field"><label>Email</label><input value="${sitterEmail}" readonly></div>
-                <div class="field"><label>Role</label><input value="Pet Sitter" readonly></div>
-                <div class="field"><label>Status Akun</label><input value="Aktif" readonly></div>
+                <div class="info-grid sitter-profile-info">
+                    <div class="info-item"><small>Nama Pet Sitter</small><b>${escapeHtml(sitterName)}</b></div>
+                    <div class="info-item"><small>Email</small><b>${escapeHtml(sitterEmail)}</b></div>
+                    <div class="info-item"><small>Kota</small><b>${escapeHtml(sitterProfile.city || 'Belum diatur')}</b></div>
+                    <div class="info-item"><small>Tarif per hari</small><b>${sitterProfile.price_per_day ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(sitterProfile.price_per_day)) : 'Belum diatur'}</b></div>
+                    <div class="info-item"><small>Rating</small><b>${escapeHtml(sitterProfile.rating ?? 0)} / 5</b></div>
+                    <div class="info-item"><small>Status ketersediaan</small><b>${isAvailable ? 'Tersedia' : 'Tidak tersedia'}</b></div>
+                </div>
+                <h4 class="section-title">Bio</h4>
+                <p class="muted sitter-bio">${escapeHtml(sitterProfile.bio || 'Bio belum diisi oleh Admin.')}</p>
             </div>
         </section>
     `);
@@ -394,7 +428,7 @@ const routes = {
 };
 
 async function init() {
-    await loadSitterData(); // Tunggu data dari database siap
+    await Promise.all([loadSitterData(), loadSitterProfile()]);
     (routes[page] || dashboard)(); // Baru render tampilannya
 }
 

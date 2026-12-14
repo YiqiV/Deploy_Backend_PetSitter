@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RegisterController;
+use App\Http\Controllers\Api\SitterAccountController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/admin/users', [AdminUserController::class, 'owners']);
         Route::get('/admin/sitters', [AdminUserController::class, 'sitters']);
         Route::post('/admin/sitters', [AdminUserController::class, 'storeSitter']);
+        Route::put('/admin/sitters/{user}', [AdminUserController::class, 'updateSitter']);
         Route::get('/admin/services', [AdminServiceController::class, 'index']);
         Route::post('/admin/services', [AdminServiceController::class, 'store']);
         Route::get('/bookings', [BookingController::class, 'index']);
@@ -38,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('role:pet_sitter')->group(function () {
+        Route::get('/sitter/profile', [SitterAccountController::class, 'profile']);
         Route::get('/bookings/sitter', [BookingController::class, 'sitterBookings']);
         Route::put('/bookings/{id}/status', [BookingController::class, 'updateStatus']);
     });

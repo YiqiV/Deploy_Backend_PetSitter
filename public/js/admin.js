@@ -118,12 +118,14 @@
                     <button type="button" class="admin-close" aria-label="Tutup">×</button>
                 </div>
                 <div class="admin-form-grid">
-                    ${fields.map(f => `<label>${esc(f.label)}
+                    ${fields.map(f => `<label class="admin-form-field ${f.type === 'textarea' ? 'admin-field-wide' : ''}">${esc(f.label)}
                         ${f.type === 'select' 
                             ? `<select name="${f.name}" ${f.required ? 'required' : ''}>
                                 ${f.options.map(o => `<option value="${esc(o.value)}" ${String(values[f.name] ?? f.default ?? '') === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
                                </select>`
-                            : `<input name="${f.name}" type="${f.type || 'text'}" value="${esc(values[f.name] ?? '')}" ${f.required ? 'required' : ''} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>`
+                            : f.type === 'textarea'
+                            ? `<textarea name="${f.name}" rows="${f.rows || 4}" ${f.required ? 'required' : ''} ${f.maxlength ? `maxlength="${f.maxlength}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>${esc(values[f.name] ?? '')}</textarea>`
+                            : `<input name="${f.name}" type="${f.type || 'text'}" ${f.type !== 'file' ? `value="${esc(values[f.name] ?? '')}"` : ''} ${f.accept ? `accept="${esc(f.accept)}"` : ''} ${f.required ? 'required' : ''} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>${f.preview ? `<img class="admin-upload-preview" id="${f.name}Preview" alt="Pratinjau ${esc(f.label)}" src="${esc(f.previewSrc || '')}" ${f.previewSrc ? '' : 'hidden'}>` : ''}`
                         }
                     </label>`).join('')}
                 </div>
@@ -138,6 +140,20 @@
         const close = () => dlg.close();
         host.querySelector('.admin-close').onclick = close;
         host.querySelector('.admin-cancel').onclick = close;
+        host.querySelectorAll('input[type="file"]').forEach(input => {
+            input.addEventListener('change', () => {
+                const preview = host.querySelector(`#${input.name}Preview`);
+                const file = input.files?.[0];
+                if (!preview) return;
+                if (!file) {
+                    preview.hidden = true;
+                    preview.removeAttribute('src');
+                    return;
+                }
+                preview.src = URL.createObjectURL(file);
+                preview.hidden = false;
+            });
+        });
         dlg.addEventListener('click', e => { if (e.target === dlg) close() });
         host.querySelector('form').onsubmit = async e => {
             e.preventDefault();
@@ -239,8 +255,13 @@
             sittersGrid.innerHTML = databaseSitters.length
                 ? databaseSitters.map(sitter => {
                     const profile = sitter.profile || {};
-                    const available = profile.is_available !== false && profile.is_available !== 0;
-                    return `<article class="admin-card"><div class="admin-card-head"><div class="admin-mini-avatar">${esc((sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2))}</div>${badge(available ? 'Tersedia' : 'Tidak tersedia')}</div><h2>${esc(sitter.name)}</h2><p class="admin-muted">${esc(sitter.email)}</p><p>${esc(profile.city || 'Lokasi belum diatur')}</p><p class="admin-muted">Rating: ${esc(profile.rating ?? '—')} · ${profile.price_per_day ? money(profile.price_per_day) + ' / hari' : 'Tarif belum diatur'}</p></article>`;
+                    const available = profile.is_available === null || profile.is_available === undefined
+                        ? true
+                        : Boolean(Number(profile.is_available));
+                    const avatar = sitter.photo_url
+                        ? `<img class="admin-sitter-photo" src="${esc(sitter.photo_url)}" alt="Foto ${esc(sitter.name)}">`
+                        : `<div class="admin-mini-avatar">${esc((sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2))}</div>`;
+                    return `<article class="admin-card"><div class="admin-card-head">${avatar}${badge(available ? 'Tersedia' : 'Tidak tersedia')}</div><h2>${esc(sitter.name)}</h2><p class="admin-muted">${esc(sitter.email)}</p>${profile.bio ? `<p>${esc(profile.bio)}</p>` : ''}<p>${esc(profile.city || 'Lokasi belum diatur')}</p><p class="admin-muted">Rating: ${esc(profile.rating ?? '—')} · ${profile.price_per_day ? money(profile.price_per_day) + ' / hari' : 'Tarif belum diatur'}</p><button type="button" class="admin-button light" data-edit-sitter="${sitter.id}">Edit</button></article>`;
                 }).join('')
                 : '<article class="admin-card"><p class="admin-muted">Belum ada akun Pet Sitter di database.</p></article>';
         }
@@ -302,17 +323,27 @@
                 { name: 'name', label: 'Nama lengkap', required: true },
                 { name: 'email', label: 'Email login', type: 'email', required: true },
                 { name: 'password', label: 'Password awal (minimal 8 karakter)', type: 'password', required: true },
+                { name: 'photo', label: 'Foto profil (opsional)', type: 'file', accept: 'image/jpeg,image/png,image/webp', preview: true },
                 { name: 'city', label: 'Kota', placeholder: 'Opsional' },
-                { name: 'price_per_day', label: 'Tarif per hari (Rp)', type: 'number', min: 0, placeholder: 'Opsional' }
+                { name: 'price_per_day', label: 'Tarif per hari (Rp)', type: 'number', min: 0, placeholder: 'Opsional' },
+                { name: 'bio', label: 'Bio Pet Sitter', type: 'textarea', rows: 4, maxlength: 2000, placeholder: 'Ceritakan pengalaman dan keahlian merawat hewan' }
             ], {}, async data => {
+                const formData = new FormData();
+                Object.entries(data).forEach(([key, value]) => {
+                    if (value instanceof File) {
+                        if (value.size > 0) formData.append(key, value);
+                    } else {
+                        formData.append(key, value);
+                    }
+                });
+
                 const response = await fetch('/api/admin/sitters', {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                        'Accept': 'application/json',
-                        'Content-Type': 'application/json'
+                        'Accept': 'application/json'
                     },
-                    body: JSON.stringify(data)
+                    body: formData
                 });
                 const result = await response.json();
                 if (!response.ok) {
@@ -321,6 +352,59 @@
                 }
                 await loadAdminAccounts();
                 alert(result.message || 'Akun Pet Sitter berhasil dibuat.');
+            });
+        });
+
+        $('#sittersGrid')?.addEventListener('click', event => {
+            const button = event.target.closest('[data-edit-sitter]');
+            if (!button) return;
+
+            const sitter = databaseSitters.find(item => String(item.id) === button.dataset.editSitter);
+            if (!sitter) return;
+            const profile = sitter.profile || {};
+
+            modal('Edit Pet Sitter', [
+                { name: 'name', label: 'Nama lengkap', required: true },
+                { name: 'email', label: 'Email login', type: 'email', required: true },
+                { name: 'password', label: 'Password baru (kosongkan jika tidak diubah)', type: 'password', placeholder: 'Opsional' },
+                { name: 'is_available', label: 'Status ketersediaan', type: 'select', options: [{ value: '1', label: 'Tersedia' }, { value: '0', label: 'Tidak tersedia' }] },
+                { name: 'city', label: 'Kota', placeholder: 'Opsional' },
+                { name: 'price_per_day', label: 'Tarif per hari (Rp)', type: 'number', min: 0, placeholder: 'Opsional' },
+                { name: 'bio', label: 'Bio Pet Sitter', type: 'textarea', rows: 4, maxlength: 2000, placeholder: 'Ceritakan pengalaman dan keahlian merawat hewan' },
+                { name: 'photo', label: 'Ganti foto profil (opsional)', type: 'file', accept: 'image/jpeg,image/png,image/webp', preview: true, previewSrc: sitter.photo_url }
+            ], {
+                name: sitter.name,
+                email: sitter.email,
+                city: profile.city || '',
+                price_per_day: profile.price_per_day ?? '',
+                bio: profile.bio || '',
+                is_available: profile.is_available === false || String(profile.is_available) === '0' ? '0' : '1'
+            }, async data => {
+                const formData = new FormData();
+                formData.append('_method', 'PUT');
+                Object.entries(data).forEach(([key, value]) => {
+                    if (value instanceof File) {
+                        if (value.size > 0) formData.append(key, value);
+                    } else {
+                        formData.append(key, value);
+                    }
+                });
+
+                const response = await fetch(`/api/admin/sitters/${sitter.id}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Gagal memperbarui akun Pet Sitter.');
+                }
+                await loadAdminAccounts();
+                alert(result.message || 'Akun Pet Sitter berhasil diperbarui.');
             });
         });
 
