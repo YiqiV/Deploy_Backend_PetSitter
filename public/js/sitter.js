@@ -20,6 +20,9 @@ const $ = s => document.querySelector(s);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const statusClass = s => s === 'Active' ? 'active' : s === 'Complete' ? 'complete' : s === 'Cancelled' ? 'cancelled' : 'upcoming';
 const statusLabel = s => s === 'Active' ? 'Sedang Berlangsung' : s === 'Complete' ? 'Selesai' : s === 'Cancelled' ? 'Dibatalkan' : 'Akan Datang';
+const petPhotoMarkup = pet => pet.photo
+    ? `<img src="${escapeHtml(pet.photo)}" alt="Foto ${escapeHtml(pet.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.replaceWith(document.createTextNode('${escapeHtml(pet.emoji || '🐾')}'))">`
+    : escapeHtml(pet.emoji || '🐾');
 
 async function loadSitterData() {
     try {
@@ -214,7 +217,7 @@ function dashboard() {
                 <div class="panel-head"><h3>Jadwal Perawatan Terdekat</h3><a class="text-link" href="/sitter/schedule">Lihat jadwal →</a></div>
                 ${pets.filter(x => x.status !== 'Complete').map(b => `
                     <div class="task">
-                        <div class="pet-thumb">${b.emoji}</div>
+                        <div class="pet-thumb">${petPhotoMarkup(b)}</div>
                         <div class="task-info"><b>${b.pet} · ${b.service}</b><small>${b.date} · ${b.time}</small></div>
                         <div class="task-time"><span class="status ${statusClass(b.status)}">${statusLabel(b.status)}</span></div>
                     </div>
@@ -320,7 +323,7 @@ function schedule() {
             <div class="panel-head"><h3>Daftar Jadwal</h3><span class="muted">${pets.length} penugasan</span></div>
             ${pets.map(b => `
                 <div class="task">
-                    <div class="pet-thumb">${b.emoji}</div>
+                    <div class="pet-thumb">${petPhotoMarkup(b)}</div>
                     <div class="task-info"><b>${b.pet} · ${b.service}</b><small>${b.date} · ${b.time}</small></div>
                     <span class="status ${statusClass(b.status)}">${statusLabel(b.status)}</span>
                 </div>
@@ -339,7 +342,7 @@ function careNotes() {
         <section class="detail-grid">
             <div class="panel">
                 <div class="panel-head"><h3>Booking yang Dipilih</h3><a class="text-link" href="/sitter/bookings">Ganti booking</a></div>
-                <div class="pet-profile"><div class="pet-thumb">${b.emoji}</div><div><b>${b.pet} · ${b.service}</b><div class="muted">${b.id} · ${b.date}</div></div></div>
+                <div class="pet-profile"><div class="pet-thumb">${petPhotoMarkup(b)}</div><div><b>${escapeHtml(b.pet)} · ${escapeHtml(b.service)}</b><div class="muted">${escapeHtml(b.id)} · ${escapeHtml(b.date)}</div></div></div>
                 <h4 class="section-title">Riwayat Catatan</h4>
                 <div id="notes-list"><div class="notice" style="white-space: pre-wrap;">${b.notes}</div></div>
             </div>
@@ -412,6 +415,9 @@ function profile() {
     const photo = sitterProfile.photo_url
         ? `<img src="${escapeHtml(sitterProfile.photo_url)}" alt="Foto ${escapeHtml(sitterName)}">`
         : escapeHtml(sitterName.charAt(0).toUpperCase());
+    const storedRating = Number(sitterProfile.rating) || 0;
+    const rating = storedRating > 0 ? storedRating : 5;
+    const ratingStars = '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
 
     shell('/sitter/profile', 'Profile', 'Informasi akun Pet Sitter Anda.', `
         <section class="profile-layout">
@@ -428,7 +434,7 @@ function profile() {
                     <div class="info-item"><small>Email</small><b>${escapeHtml(sitterEmail)}</b></div>
                     <div class="info-item"><small>Kota</small><b>${escapeHtml(sitterProfile.city || 'Belum diatur')}</b></div>
                     <div class="info-item"><small>Tarif per hari</small><b>${sitterProfile.price_per_day ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(sitterProfile.price_per_day)) : 'Belum diatur'}</b></div>
-                    <div class="info-item"><small>Rating</small><b>${escapeHtml(sitterProfile.rating ?? 0)} / 5</b></div>
+                    <div class="info-item"><small>${storedRating > 0 ? 'Rating' : 'Rating demo'}</small><b style="color:#e5a521;letter-spacing:2px">${ratingStars}</b><small>${rating.toFixed(1)} / 5${storedRating > 0 ? '' : ' · Simulasi demo'}</small></div>
                     <div class="info-item"><small>Status ketersediaan</small><b>${isAvailable ? 'Tersedia' : 'Tidak tersedia'}</b></div>
                 </div>
                 <h4 class="section-title">Bio</h4>

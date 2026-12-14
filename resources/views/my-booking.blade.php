@@ -280,7 +280,7 @@
 
     $("bookingList").innerHTML = filtered.map(b => `
       <article class="booking-card">
-        <div class="pet-photo ${b.service === "Pet Care House" ? "cat" : "dog"}">${resolveBookingPetPhoto(b) ? `<img src="${escapeHTML(imageUrl(resolveBookingPetPhoto(b)))}" alt="${escapeHTML(b.pet)}" onerror="this.replaceWith(document.createTextNode('🐾'))">` : (b.petType === "Cat" ? "🐱" : b.petType === "Dog" ? "🐶" : b.petType === "Bird" ? "🐦" : "🐾")}</div>
+        <div class="pet-photo ${b.petType === "Cat" ? "cat" : b.petType === "Dog" ? "dog" : b.petType === "Bird" ? "bird" : "other"}">${resolveBookingPetPhoto(b) ? `<img src="${escapeHTML(imageUrl(resolveBookingPetPhoto(b)))}" alt="${escapeHTML(b.pet)}" onerror="this.replaceWith(document.createTextNode('🐾'))">` : (b.petType === "Cat" ? "🐱" : b.petType === "Dog" ? "🐶" : b.petType === "Bird" ? "🐦" : "🐾")}</div>
         <div class="booking-info">
           <span class="status-badge ${statusOf(b).toLowerCase().replace(/\s+/g,"-")}">${statusOf(b)}</span>
           <h2>${escapeHTML(b.pet)}</h2>

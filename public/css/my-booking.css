@@ -117,6 +117,7 @@
 .pet-photo { flex: 0 0 82px; width: 82px; height: 106px; display: grid; place-items: center; border-radius: 18px; background: #e4efff; font-size: 36px; }
 .pet-photo.cat { background: linear-gradient(145deg,#d9d2c7,#857b73); }
 .pet-photo.dog { background: linear-gradient(145deg,#c3dfb0,#60975b); }
+.pet-photo img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .booking-info { min-width: 0; flex: 1; padding-top: 28px; }
 .booking-info h2 { margin: 0 0 8px; font-size: 18px; font-weight: 900; }
 .booking-info p { margin-top: 0; }
