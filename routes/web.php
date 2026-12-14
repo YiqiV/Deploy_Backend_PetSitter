@@ -7,9 +7,11 @@ Route::view('/login', 'login')->name('login');
 Route::view('/register', 'register')->name('register');
 Route::view('/home', 'home')->name('home');
 Route::view('/notifications', 'notifications')->name('notifications');
+
 Route::get('/pets', function () {
     return view('pets', ['pets' => collect()]);
 })->name('pets');
+
 Route::view('/pet-profile', 'pet-profile')->name('pet-profile');
 Route::view('/find-sitter', 'find-sitter')->name('find-sitter');
 Route::view('/my-booking', 'my-booking')->name('bookings');
@@ -21,18 +23,18 @@ Route::view('/my-profile', 'my-profile')->name('profile');
 Route::redirect('/admin', '/admin/dashboard')->name('admin');
 
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::view('/login', 'Admin.admin-login')->name('login');
-    Route::view('/dashboard', 'Admin.admin-dashboard')->name('dashboard');
-    Route::view('/bookings', 'Admin.admin-bookings')->name('bookings');
-    Route::view('/users', 'Admin.admin-users')->name('users');
-    Route::view('/sitters', 'Admin.admin-sitters')->name('sitters');
-    Route::view('/services', 'Admin.admin-services')->name('services');
-    Route::view('/schedule', 'Admin.admin-schedule')->name('schedule');
-    Route::view('/payments', 'Admin.admin-payments')->name('payments');
-    Route::view('/refunds', 'Admin.admin-refunds')->name('refunds');
-    Route::view('/reports', 'Admin.admin-reports')->name('reports');
-    Route::view('/settings', 'Admin.admin-settings')->name('settings');
-    Route::view('/sitter-links', 'Admin.admin-sitter-links')->name('sitter-links');
+    Route::view('/login', 'admin.admin-login')->name('login');
+    Route::view('/dashboard', 'admin.admin-dashboard')->name('dashboard');
+    Route::view('/bookings', 'admin.admin-bookings')->name('bookings');
+    Route::view('/users', 'admin.admin-users')->name('users');
+    Route::view('/sitters', 'admin.admin-sitters')->name('sitters');
+    Route::view('/services', 'admin.admin-services')->name('services');
+    Route::view('/schedule', 'admin.admin-schedule')->name('schedule');
+    Route::view('/payments', 'admin.admin-payments')->name('payments');
+    Route::view('/refunds', 'admin.admin-refunds')->name('refunds');
+    Route::view('/reports', 'admin.admin-reports')->name('reports');
+    Route::view('/settings', 'admin.admin-settings')->name('settings');
+    Route::view('/sitter-links', 'admin.admin-sitter-links')->name('sitter-links');
 });
 
 Route::prefix('sitter')->name('sitter.')->group(function () {

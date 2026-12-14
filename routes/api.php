@@ -1,15 +1,16 @@
 <?php
 
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\AdminUserController;
-use App\Http\Controllers\Api\AdminServiceController;
-use App\Http\Controllers\Api\AdminScheduleController;
 use App\Http\Controllers\Api\AdminPaymentController;
+use App\Http\Controllers\Api\AdminScheduleController;
+use App\Http\Controllers\Api\AdminServiceController;
+use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\PetController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\RefundController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\SitterAccountController;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/admin/sitters', [AdminUserController::class, 'storeSitter']);
         Route::put('/admin/sitters/{user}', [AdminUserController::class, 'updateSitter']);
         Route::delete('/admin/sitters/{user}', [AdminUserController::class, 'destroySitter']);
+
         Route::get('/admin/services', [AdminServiceController::class, 'index']);
         Route::post('/admin/services', [AdminServiceController::class, 'store']);
         Route::put('/admin/services/{service}', [AdminServiceController::class, 'update']);
@@ -45,17 +47,24 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/admin/settings/house-capacity', [AdminScheduleController::class, 'capacity']);
         Route::put('/admin/settings/house-capacity', [AdminScheduleController::class, 'updateCapacity']);
         Route::get('/bookings', [BookingController::class, 'index']);
+        Route::put('/bookings/{id}', [BookingController::class, 'update']);
+        Route::delete('/bookings/{id}', [BookingController::class, 'destroy']);
+        Route::put('/refunds/{id}/approve', [RefundController::class, 'approve']);
+        Route::put('/refunds/{id}/reject', [RefundController::class, 'reject']);
     });
 
     Route::middleware('role:pet_sitter')->group(function () {
         Route::get('/sitter/profile', [SitterAccountController::class, 'profile']);
         Route::get('/bookings/sitter', [BookingController::class, 'sitterBookings']);
         Route::put('/bookings/{id}/status', [BookingController::class, 'updateStatus']);
+        Route::put('/bookings/{id}/notes', [BookingController::class, 'updateNotes']);
     });
 
     Route::middleware('role:pet_owner')->group(function () {
         Route::get('/bookings/owner', [BookingController::class, 'ownerBookings']);
         Route::post('/bookings', [BookingController::class, 'store']);
+        Route::post('/refunds', [RefundController::class, 'store']);
+        Route::get('/refunds', [RefundController::class, 'index']);
         Route::get('/pets', [PetController::class, 'index'])->name('api.pets.index');
         Route::post('/pets', [PetController::class, 'store'])->name('api.pets.store');
         Route::get('/pets/{pet}', [PetController::class, 'show'])->name('api.pets.show');

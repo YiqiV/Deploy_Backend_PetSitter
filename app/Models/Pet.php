@@ -10,16 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Pet extends Model
 {
     protected $fillable = [
-        'user_id',
-        'name',
-        'species',
-        'breed',
-        'age',
-        'photo_url',
-        'weight',
-        'health_notes',
-        'care_routine_notes',
-    ];
+    'user_id',
+    'name',
+    'type',      
+    'breed',
+    'age',
+    'weight',
+    'health',
+    'behavior',
+    'photo',
+];
 
     protected function casts(): array
     {
@@ -30,7 +30,7 @@ class Pet extends Model
 
     public function owner(): BelongsTo
     {
-        return $this->belongTo(User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function bookings()

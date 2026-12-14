@@ -38,9 +38,9 @@ class User extends Authenticatable
         ];
     }
 
-     public function pets()
+    public function pets()
     {
-        return $this->hasMany(Pet::class, 'owner_id');
+        return $this->hasMany(Pet::class, 'user_id');
     }
 
     public function bookings()
@@ -53,4 +53,3 @@ class User extends Authenticatable
         return $this->hasMany(Booking::class, 'sitter_id');
     }
 }
-

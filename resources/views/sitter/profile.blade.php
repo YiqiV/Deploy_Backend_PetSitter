@@ -1,17 +1,11 @@
 @extends('layouts.app')
-
-@section('title', 'PetCare | Profile Sitter')
-
+@section('title', 'PetCare | Profil Sitter')
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/sitter.css') }}">
 @endpush
-
 @section('content')
-    <div id="sitter-app">
-        <div style="padding:30px;color:#71809a;text-align:center;">Memuat tampilan Pet Sitter...</div>
-    </div>
+    <div id="sitter-app"></div>
 @endsection
-
 @push('scripts')
     <script src="{{ asset('js/sitter.js') }}"></script>
 @endpush
