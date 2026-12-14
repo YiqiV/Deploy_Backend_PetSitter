@@ -70,6 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/pets', [PetController::class, 'index'])->name('api.pets.index');
         Route::post('/pets', [PetController::class, 'store'])->name('api.pets.store');
         Route::get('/pets/{pet}', [PetController::class, 'show'])->name('api.pets.show');
+        Route::put('/pets/{pet}', [PetController::class, 'update'])->name('api.pets.update');
         Route::delete('/pets/{pet}', [PetController::class, 'destroy'])->name('api.pets.destroy');
     });
 

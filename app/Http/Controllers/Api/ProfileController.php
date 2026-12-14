@@ -12,7 +12,7 @@ class ProfileController extends Controller
         return [
             'name' => $user->name,
             'email' => $user->email,
-            'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
+            'photo_url' => $user->photo ? '/storage/' . $user->photo : null,
             'pets_count' => $user->pets()->count(),
             'bookings_count' => $user->bookings()->count(),
             'active_chats_count' => 0,  // ganti setelah modul chat jadi

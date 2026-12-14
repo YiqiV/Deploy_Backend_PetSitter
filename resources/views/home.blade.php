@@ -220,7 +220,7 @@ async function loadHomePets() {
 
     const cards = pets.slice(0, 3).map(pet => {
       const image = pet.photo_url
-        ? `<img src="${escapeHtml(pet.photo_url)}" alt="${escapeHtml(pet.name)}">`
+        ? `<img src="${escapeHtml(pet.photo_url)}" alt="${escapeHtml(pet.name)}" data-species="${escapeHtml(pet.species)}">`
         : (icons[pet.species] || '🐾');
 
       return `
@@ -245,6 +245,10 @@ async function loadHomePets() {
         </span>
       </a>
     `;
+petList.querySelectorAll('img[data-species]').forEach(image => image.addEventListener('error', () => {
+      const icon = {Dog:'🐶', Cat:'🐱', Bird:'🐦', Rabbit:'🐰', Other:'🐾'}[image.dataset.species] || '🐾';
+      image.replaceWith(document.createTextNode(icon));
+    }, { once: true }));
   } catch (error) {
     petList.innerHTML = `
       <div class="card">${escapeHtml(error.message)}</div>

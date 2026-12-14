@@ -176,7 +176,7 @@ function shell(active, title, sub, body) {
 
 function bookingCard(b) {
     return `<article class="booking-card">
-        <div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">` : b.emoji}</div>
+        <div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.replaceWith(document.createTextNode('🐾'))">` : b.emoji}</div>
         <div class="booking-main">
             <h4>${b.pet} <span class="muted">· ${b.kind}</span></h4>
             <div class="booking-meta">
@@ -265,7 +265,7 @@ function detail() {
         <section class="detail-grid">
             <div class="panel">
                 <div class="panel-head"><h3>Informasi Hewan</h3><span class="status ${statusClass(b.status)}">${statusLabel(b.status)}</span></div>
-                <div class="pet-profile"><div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">` : b.emoji}</div><div><h3 style="margin:0 0 5px">${escapeHtml(b.pet)}</h3><div class="muted">${escapeHtml(b.kind)} · ${escapeHtml(b.breed)} · ${escapeHtml(b.age)}</div></div></div>
+                <div class="pet-profile"><div class="pet-thumb">${b.photo ? `<img src="${escapeHtml(b.photo)}" alt="${escapeHtml(b.pet)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.replaceWith(document.createTextNode('🐾'))">` : b.emoji}</div><div><h3 style="margin:0 0 5px">${escapeHtml(b.pet)}</h3><div class="muted">${escapeHtml(b.kind)} · ${escapeHtml(b.breed)} · ${escapeHtml(b.age)}</div></div></div>
                 <h4 class="section-title">Detail Perawatan</h4>
                 <div class="info-grid">
                     <div class="info-item"><small>Jenis layanan</small><b>${b.service}</b></div>

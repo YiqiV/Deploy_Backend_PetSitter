@@ -95,7 +95,7 @@
             };
 
             const photo = pet.photo_url
-                ? `<img class="photo" src="${escapeHtml(pet.photo_url)}" alt="${escapeHtml(pet.name)}">`
+                ? `<img class="photo" src="${escapeHtml(pet.photo_url)}" alt="${escapeHtml(pet.name)}" data-species="${escapeHtml(pet.species)}">`
                 : `<div class="pet-profile-emoji">${icons[pet.species] || '🐾'}</div>`;
 
             content.innerHTML = `
@@ -137,6 +137,12 @@
                 </div>
             `;
 
+content.querySelector('.photo')?.addEventListener('error', event => {
+                const icon = {Dog:'🐶', Cat:'🐱', Bird:'🐦', Rabbit:'🐰', Other:'🐾'}[pet.species] || '🐾';
+                const fallback = document.createElement('div');
+                fallback.className = 'pet-profile-emoji'; fallback.textContent = icon;
+                event.currentTarget.replaceWith(fallback);
+            }, { once: true });
             document.title = `PetCare | ${pet.name}`;
             bookButton.textContent = `Book a Service for ${pet.name}`;
             bookButton.hidden = false;

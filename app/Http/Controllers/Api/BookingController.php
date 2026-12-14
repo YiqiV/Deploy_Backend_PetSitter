@@ -40,7 +40,7 @@ class BookingController extends Controller
             ->map(fn (User $sitter) => [
                 'id' => $sitter->id,
                 'name' => $sitter->name,
-                'photo_url' => $sitter->photo ? asset('storage/' . $sitter->photo) : null,
+                'photo_url' => $sitter->photo ? '/storage/' . $sitter->photo : null,
                 'bio' => $sitter->bio,
                 'city' => $sitter->city,
                 'price_per_day' => $sitter->price_per_day,
@@ -222,7 +222,7 @@ class BookingController extends Controller
             'price_per_day' => $sitterProfile?->price_per_day,
             'rating' => $sitterProfile?->rating ?? 0,
             'is_available' => $sitterProfile?->is_available ?? false,
-            'photo_url' => $booking->sitter?->photo ? asset('storage/' . $booking->sitter->photo) : null,
+            'photo_url' => $booking->sitter?->photo ? '/storage/' . $booking->sitter->photo : null,
         ];
         return response()->json(['success' => true, 'data' => $data]);
     }

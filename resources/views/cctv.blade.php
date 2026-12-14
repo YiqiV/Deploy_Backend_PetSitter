@@ -19,37 +19,58 @@
   const token = localStorage.getItem('token');
   let user = {};
   try { user = JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) {}
-  const bookingId = new URLSearchParams(location.search).get('booking');
+  const role = localStorage.getItem('role') || user.role;
+  const params = new URLSearchParams(location.search);
+  const bookingId = params.get('booking');
+  const sitterId = params.get('sitter');
+  const loginUrl = @json(url('/login'));
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const icons = {Dog:'🐶',Cat:'🐱',Bird:'🐦',Rabbit:'🐰',Other:'🐾'};
+  async function getData(url) {
+    const response = await fetch(url, {headers:{'Accept':'application/json','Authorization':`Bearer ${token}`}});
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) { localStorage.removeItem('token'); location.replace(loginUrl); throw new Error('Sesi login berakhir.'); }
+    if (!response.ok) throw new Error(result.message || 'Data CCTV dummy gagal dimuat.');
+    return result.data;
+  }
+  function render({sitter, booking = null}) {
+    const pet = booking?.pet || {};
+    const petIcon = icons[pet.type || pet.species] || '🐾';
+    const title = booking ? `${pet.name || 'Pet'} · ${booking.service || 'PetCare'}` : `Pratinjau CCTV · ${sitter.name}`;
+    const location = sitter?.profile?.city || sitter?.city || 'PetCare House';
+    root.className = 'cctv-card';
+    root.innerHTML = `<div class="cctv-titlebar"><div><p style="margin:0 0 5px;color:#71809a;font-size:12px;font-weight:800;letter-spacing:.1em">PETCARE CAMERA · ${esc(sitter.name || 'Pet Sitter')}</p><h1>${esc(title)}</h1></div><span class="sim-badge"><i class="sim-dot"></i> CCTV DUMMY</span></div><div class="cctv-stage" id="cctvStage"><div class="cctv-scene"><div class="cctv-sun"></div><div class="cctv-window"></div><div class="cctv-sofa"></div><div class="cctv-pet" id="cctvPet">${petIcon}</div></div><span class="cctv-clock" id="cctvClock"></span><span class="cctv-overlay">CAM 01 · DEMO</span><span class="cctv-camname" id="cameraName">Ruang bermain</span></div><div class="cctv-controls"><div class="cctv-views"><button class="cctv-view active" data-camera="Ruang bermain">Ruang bermain</button><button class="cctv-view" data-camera="Area istirahat">Area istirahat</button><button class="cctv-view" data-camera="Area makan">Area makan</button></div><button class="cctv-action" id="fullscreenButton" type="button">⛶ Layar penuh</button></div><div class="cctv-meta"><span>${booking ? `Booking #${esc(booking.id)}` : `Pratinjau sitter #${esc(sitter.id)}`}</span><span>${esc(location)}</span><span>${booking ? `${esc(pet.name || 'Pet')} · ${esc(booking.status || 'Upcoming')}` : 'Tidak terikat ke booking tertentu'}</span></div><div class="cctv-note"><strong>Mode dummy:</strong> ini animasi simulasi untuk demo aplikasi, bukan video kamera sungguhan. Data nama sitter, lokasi, hewan, dan booking diambil dari database saat tersedia.</div>`;
+    const clock = document.getElementById('cctvClock');
+    const updateClock = () => { clock.textContent = new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium'}); };
+    updateClock(); window.setInterval(updateClock, 1000);
+    root.querySelectorAll('[data-camera]').forEach(button => button.addEventListener('click', () => {
+      root.querySelectorAll('[data-camera]').forEach(item => item.classList.toggle('active', item === button));
+      document.getElementById('cameraName').textContent = button.dataset.camera;
+      document.getElementById('cctvStage').dataset.view = button.dataset.camera;
+      document.getElementById('cctvPet').style.animationDuration = `${2.5 + Math.random() * 2}s`;
+    }));
+    document.getElementById('fullscreenButton').addEventListener('click', () => {
+      const stage = document.getElementById('cctvStage');
+      stage.classList.toggle('fullscreen');
+      document.getElementById('fullscreenButton').textContent = stage.classList.contains('fullscreen') ? '× Keluar layar penuh' : '⛶ Layar penuh';
+    });
+  }
   async function load() {
-    if (!token || !bookingId) { root.textContent = 'Booking or login information is missing.'; return; }
+    if (!token) { location.replace(loginUrl); return; }
+    if (!bookingId && !sitterId) { root.textContent = 'Pilih booking atau sitter untuk membuka CCTV dummy.'; return; }
     try {
-      const response = await fetch(`/api/bookings/${encodeURIComponent(bookingId)}`, {headers:{'Accept':'application/json','Authorization':`Bearer ${token}`}});
-      const result = await response.json().catch(() => ({}));
-      if (response.status === 401) { localStorage.removeItem('token'); location.replace(@json(url('/login'))); return; }
-      if (!response.ok) throw new Error(result.message || 'Booking camera simulation could not be loaded.');
-      const booking = result.data || {};
-      if (String(booking.owner_id) !== String(user.id)) throw new Error('This booking does not belong to the signed-in Pet Owner.');
-      const pet = booking.pet || {};
-      const petIcon = icons[pet.type || pet.species] || '🐾';
-      root.className = 'cctv-card';
-      root.innerHTML = `<div class="cctv-titlebar"><div><p style="margin:0 0 5px;color:#71809a;font-size:12px;font-weight:800;letter-spacing:.1em">PETCARE CAMERA</p><h1>${esc(pet.name || 'Pet')} · ${esc(booking.service || 'PetCare')}</h1></div><span class="sim-badge"><i class="sim-dot"></i> SIMULASI</span></div><div class="cctv-stage" id="cctvStage"><div class="cctv-scene"><div class="cctv-sun"></div><div class="cctv-window"></div><div class="cctv-sofa"></div><div class="cctv-pet" id="cctvPet">${petIcon}</div></div><span class="cctv-clock" id="cctvClock"></span><span class="cctv-overlay">CAM 01 · DEMO</span><span class="cctv-camname" id="cameraName">Ruang bermain</span></div><div class="cctv-controls"><div class="cctv-views"><button class="cctv-view active" data-camera="Ruang bermain">Ruang bermain</button><button class="cctv-view" data-camera="Area istirahat">Area istirahat</button><button class="cctv-view" data-camera="Area makan">Area makan</button></div><button class="cctv-action" id="fullscreenButton" type="button">⛶ Layar penuh</button></div><div class="cctv-meta"><span>Booking #${esc(booking.id)}</span><span>${esc(pet.name || 'Pet')} · ${esc(booking.status || 'Upcoming')}</span><span id="connectionStatus">● Kamera demo aktif</span></div><div class="cctv-note"><strong>Mode simulasi:</strong> ini tampilan demo interaktif, bukan siaran CCTV sungguhan. Feed kamera real memerlukan kamera dan URL stream resmi yang terhubung.</div>`;
-      const clock = document.getElementById('cctvClock');
-      const updateClock = () => { clock.textContent = new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium'}); };
-      updateClock(); setInterval(updateClock,1000);
-      root.querySelectorAll('[data-camera]').forEach(button => button.addEventListener('click', () => {
-        root.querySelectorAll('[data-camera]').forEach(item => item.classList.toggle('active',item===button));
-        document.getElementById('cameraName').textContent = button.dataset.camera;
-        document.getElementById('cctvStage').dataset.view = button.dataset.camera;
-        document.getElementById('cctvPet').style.animationDuration = `${2.5 + Math.random()*2}s`;
-      }));
-      document.getElementById('fullscreenButton').addEventListener('click', () => {
-        const stage = document.getElementById('cctvStage');
-        stage.classList.toggle('fullscreen');
-        document.getElementById('fullscreenButton').textContent = stage.classList.contains('fullscreen') ? '× Keluar layar penuh' : '⛶ Layar penuh';
-      });
-    } catch (error) { root.className='cctv-error'; root.textContent=error.message; }
+      if (bookingId) {
+        const booking = await getData(`/api/bookings/${encodeURIComponent(bookingId)}`);
+        if (role !== 'admin' && String(booking.owner_id) !== String(user.id)) throw new Error('Booking ini bukan milik akun yang sedang login.');
+        render({sitter: booking.sitter || {name:'Pet Sitter'}, booking});
+      } else {
+        if (role !== 'admin') throw new Error('Pratinjau sitter hanya dapat dibuka dari akun admin.');
+        const sitters = await getData('/api/admin/sitters');
+        const sitter = sitters.find(item => String(item.id) === String(sitterId));
+        if (!sitter) throw new Error('Pet Sitter tidak ditemukan. Muat ulang halaman CCTV admin.');
+        render({sitter});
+      }
+    } catch (error) { root.className = 'cctv-error'; root.textContent = error.message; }
   }
   load();
 })();

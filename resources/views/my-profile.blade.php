@@ -82,6 +82,7 @@
   const avatarImg = $('profileAvatarImage');
   const avatarFallback = $('profileAvatarFallback');
   const photoInput = $('profilePhotoInput');
+  avatarImg.addEventListener('error', () => { avatarImg.hidden = true; avatarFallback.hidden = false; });
 
   function renderUser() {
     $('profileName').textContent = user.name || 'PetCare User';

@@ -28,7 +28,7 @@
 
     <form id="addPetForm" class="card add-pet-form"
           enctype="multipart/form-data" hidden>
-        <h2>Add your pet</h2>
+        <h2 id="petFormTitle">Add your pet</h2>
 
         <div class="field">
             <label for="newPetName">Pet name</label>
@@ -78,6 +78,7 @@
             <label for="newPetPhoto">Pet photo (optional)</label>
             <input id="newPetPhoto" name="photo" type="file"
                    accept="image/jpeg,image/png,image/webp">
+            <small id="petPhotoHint">Choose a new image to replace the current photo (JPG, PNG, or WEBP; max 2 MB).</small>
 
             <img id="petPhotoPreview"
                  alt="Pet photo preview"
@@ -124,6 +125,9 @@
     const photoInput = document.getElementById('newPetPhoto');
     const photoPreview = document.getElementById('petPhotoPreview');
     const saveButton = document.getElementById('savePetButton');
+    const formTitle = document.getElementById('petFormTitle');
+    let editingPetId = null;
+    let currentPets = [];
 
     if (!token) {
         window.location.href = loginUrl;
@@ -169,6 +173,7 @@
     }
 
     function renderPets(pets) {
+        currentPets = pets;
         count.textContent = `${pets.length} ${pets.length === 1 ? 'pet' : 'pets'}`;
 
         if (!pets.length) {
@@ -191,7 +196,7 @@
                         ${pet.photo_url
                             ? `<img class="pet-card-photo"
                                     src="${esc(pet.photo_url)}"
-                                    alt="${esc(pet.name)}">`
+                                    alt="${esc(pet.name)}" data-species="${esc(pet.species)}">`
                             : (icons[pet.species] || '🐾')}
                     </div>
                     <div class="pet-card-info">
@@ -201,11 +206,17 @@
                         <small class="pet-view-hint">Lihat detail hewan →</small>
                     </div>
                 </a>
+                <button class="edit-pet" type="button" data-edit-id="${esc(pet.id)}">Edit</button>
                 <button class="remove-pet" type="button"
                         data-delete-id="${esc(pet.id)}"
                         data-pet-name="${esc(pet.name)}">×</button>
             </article>
         `).join('');
+
+list.querySelectorAll('.pet-card-photo').forEach(image => image.addEventListener('error', () => {
+            const icon = {Dog:'🐶', Cat:'🐱', Bird:'🐦', Rabbit:'🐰', Other:'🐾'}[image.dataset.species] || '🐾';
+            image.replaceWith(document.createTextNode(icon));
+        }, { once: true }));
 
         list.querySelectorAll('[data-delete-id]').forEach(button => {
             button.addEventListener('click', async () => {
@@ -220,6 +231,34 @@
                 } catch (error) {
                     showMessage(error.message);
                 }
+            });
+        });
+
+        list.querySelectorAll('[data-edit-id]').forEach(button => {
+            button.addEventListener('click', () => {
+                const pet = currentPets.find(item => String(item.id) === button.dataset.editId);
+                if (!pet) return;
+                editingPetId = pet.id;
+                formTitle.textContent = `Edit ${pet.name}`;
+                saveButton.textContent = 'Save Changes';
+                form.elements.name.value = pet.name || '';
+                form.elements.species.value = pet.species || '';
+                form.elements.breed.value = pet.breed || '';
+                form.elements.age.value = pet.age || '';
+                form.elements.weight.value = pet.weight || '';
+                form.elements.health.value = pet.health || '';
+                form.elements.behavior.value = pet.behavior || '';
+                photoInput.value = '';
+                if (pet.photo_url) {
+                    photoPreview.src = pet.photo_url;
+                    photoPreview.hidden = false;
+                } else {
+                    photoPreview.hidden = true;
+                    photoPreview.removeAttribute('src');
+                }
+                form.hidden = false;
+                form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                form.elements.name.focus();
             });
         });
     }
@@ -259,12 +298,21 @@
     });
 
     document.getElementById('showPetForm').addEventListener('click', () => {
+        editingPetId = null;
+        form.reset();
+        formTitle.textContent = 'Add your pet';
+        saveButton.textContent = 'Save Pet';
+        photoPreview.hidden = true;
+        photoPreview.removeAttribute('src');
         form.hidden = false;
         document.getElementById('newPetName').focus();
     });
 
     document.getElementById('cancelPetForm').addEventListener('click', () => {
+        editingPetId = null;
         form.reset();
+        formTitle.textContent = 'Add your pet';
+        saveButton.textContent = 'Save Pet';
         photoPreview.hidden = true;
         photoPreview.removeAttribute('src');
         form.hidden = true;
@@ -277,23 +325,28 @@
         saveButton.textContent = 'Saving...';
 
         try {
-            await api('/api/pets', {
+            const formData = new FormData(form);
+            if (editingPetId !== null) formData.append('_method', 'PUT');
+            await api(editingPetId !== null ? `/api/pets/${encodeURIComponent(editingPetId)}` : '/api/pets', {
                 method: 'POST',
-                body: new FormData(form)
+                body: formData
             });
 
+            const wasEditing = editingPetId !== null;
+            editingPetId = null;
             form.reset();
+            formTitle.textContent = 'Add your pet';
             photoPreview.hidden = true;
             photoPreview.removeAttribute('src');
             form.hidden = true;
 
             await loadPets();
-            showMessage('Pet added successfully.');
+            showMessage(wasEditing ? 'Pet updated successfully.' : 'Pet added successfully.');
         } catch (error) {
             showMessage(error.message);
         } finally {
             saveButton.disabled = false;
-            saveButton.textContent = 'Save Pet';
+            saveButton.textContent = editingPetId !== null ? 'Save Changes' : 'Save Pet';
         }
     });
 

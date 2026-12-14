@@ -73,7 +73,7 @@ class AdminUserController extends Controller
             'phone' => $user->phone,
             'role' => $user->role,
             'created_at' => $user->created_at,
-            'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
+            'photo_url' => $user->photo ? '/storage/' . $user->photo : null,
             'profile' => $profiles->get($user->id),
         ]);
 
@@ -130,7 +130,7 @@ class AdminUserController extends Controller
                 'email' => $sitter->email,
                 'phone' => $sitter->phone,
                 'role' => $sitter->role,
-                'photo_url' => $sitter->photo ? asset('storage/' . $sitter->photo) : null,
+                'photo_url' => $sitter->photo ? '/storage/' . $sitter->photo : null,
                 'profile' => [
                     'bio' => $data['bio'] ?? null,
                     'city' => $data['city'] ?? null,
@@ -205,7 +205,7 @@ class AdminUserController extends Controller
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'role' => $user->role,
-                'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
+                'photo_url' => $user->photo ? '/storage/' . $user->photo : null,
                 'profile' => $profile,
             ],
         ]);

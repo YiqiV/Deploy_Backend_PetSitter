@@ -18,7 +18,7 @@ class SitterAccountController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'photo_url' => $user->photo ? asset('storage/' . $user->photo) : null,
+                'photo_url' => $user->photo ? '/storage/' . $user->photo : null,
                 'bio' => $profile?->bio,
                 'city' => $profile?->city,
                 'price_per_day' => $profile?->price_per_day,
