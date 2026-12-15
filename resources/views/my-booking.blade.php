@@ -313,9 +313,11 @@
     });
   }
 
-  function openBookingDetails(id) {
+  let currentBookingDetailId = null;
+  function openBookingDetails(id, shouldScroll = true) {
     const b = bookings.find(item => String(item.id) === String(id));
     if (!b) return;
+    currentBookingDetailId = b.id;
     $("bookingList").hidden = true;
     $("bookingDetailPanel").hidden = false;
     const sitter = sitters.find(item => item.id === b.sitterId) || sitters.find(item => item.name === b.sitterName);
@@ -359,7 +361,7 @@
     });
     renderRatingSection(b);
     renderRefundSection(b);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (shouldScroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderRatingSection(b) {
@@ -368,8 +370,8 @@
     const completedAt = new Date(b.completedAt || `${b.endDate || b.date}T${b.endTime || b.time || "23:59"}:00`).getTime();
     const inWindow = Date.now() >= completedAt && Date.now() <= completedAt + 24*60*60*1000;
     const section = document.createElement("section"); section.id="ratingSection"; section.className="rating-section";
-    if (b.rating) { section.innerHTML=`<h3>Thanks for rating ${escapeHTML(b.sitterName || "your sitter")}!</h3><p>Your rating: ${"★".repeat(Number(b.rating))}${"☆".repeat(5-Number(b.rating))}</p>${b.review?`<p>${escapeHTML(b.review)}</p>`:""}`; }
-    else if (inWindow) { section.innerHTML=`<h3>How was your pet's care?</h3><p>Give a rating within 24 hours after the sitter marks the booking complete. A written review is optional (maximum 500 characters).</p><div class="rating-stars" role="radiogroup" aria-label="Rate sitter">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${n}" aria-label="${n} stars">☆</button>`).join("")}</div><textarea id="ratingReview" rows="3" maxlength="500" placeholder="Write a short review (optional)"></textarea><p id="ratingError" role="alert"></p><button class="primary-button" id="submitRating" type="button" disabled>Submit Rating</button>`; let chosen=0; section.querySelectorAll("[data-rate]").forEach(btn=>btn.onclick=()=>{chosen=Number(btn.dataset.rate);section.querySelectorAll("[data-rate]").forEach(x=>x.textContent=Number(x.dataset.rate)<=chosen?"★":"☆");section.querySelector("#submitRating").disabled=false;}); section.querySelector("#submitRating").onclick=async()=>{if(!chosen)return;const submit=section.querySelector("#submitRating"),error=section.querySelector("#ratingError");submit.disabled=true;error.textContent="";try{const response=await fetch(`/api/bookings/${encodeURIComponent(b.id)}/rating`,{method:"POST",headers:{...apiHeaders(),"Content-Type":"application/json"},body:JSON.stringify({rating:chosen,review:section.querySelector("#ratingReview").value.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.errors?Object.values(result.errors).flat()[0]:result.message||"Rating gagal disimpan.");b.rating=result.data.rating;b.review=result.data.review;b.ratedAt=result.data.rated_at;saveBookings();renderRatingSection(b);}catch(e){error.textContent=e.message||"Rating gagal disimpan.";submit.disabled=false;}}; }
+    if (b.rating) { section.innerHTML=`<h3>Thanks for rating ${escapeHTML(b.sitterName || "your sitter")}!</h3><p>Your rating: <span class="rating-summary-stars" aria-label="${Number(b.rating)} out of 5 stars">${"★".repeat(Number(b.rating))}${"☆".repeat(5-Number(b.rating))}</span></p>${b.review?`<p>${escapeHTML(b.review)}</p>`:""}`; }
+    else if (inWindow) { section.innerHTML=`<h3>How was your pet's care?</h3><p>Give a rating within 24 hours after the sitter marks the booking complete. A written review is optional (maximum 500 characters).</p><div class="rating-stars" role="radiogroup" aria-label="Rate sitter">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="false" data-rate="${n}" aria-label="${n} stars">☆</button>`).join("")}</div><textarea id="ratingReview" rows="3" maxlength="500" placeholder="Write a short review (optional)"></textarea><p id="ratingError" role="alert"></p><button class="primary-button" id="submitRating" type="button" disabled>Submit Rating</button>`; let chosen=0; section.querySelectorAll("[data-rate]").forEach(btn=>btn.onclick=()=>{chosen=Number(btn.dataset.rate);section.querySelectorAll("[data-rate]").forEach(x=>{const selected=Number(x.dataset.rate)<=chosen;x.textContent=selected?"★":"☆";x.classList.toggle("is-selected",selected);x.setAttribute("aria-checked",String(Number(x.dataset.rate)===chosen));});section.querySelector("#submitRating").disabled=false;}); section.querySelector("#submitRating").onclick=async()=>{if(!chosen)return;const submit=section.querySelector("#submitRating"),error=section.querySelector("#ratingError");submit.disabled=true;error.textContent="";try{const response=await fetch(`/api/bookings/${encodeURIComponent(b.id)}/rating`,{method:"POST",headers:{...apiHeaders(),"Content-Type":"application/json"},body:JSON.stringify({rating:chosen,review:section.querySelector("#ratingReview").value.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.errors?Object.values(result.errors).flat()[0]:result.message||"Rating gagal disimpan.");b.rating=result.data.rating;b.review=result.data.review;b.ratedAt=result.data.rated_at;saveBookings();renderRatingSection(b);}catch(e){error.textContent=e.message||"Rating gagal disimpan.";submit.disabled=false;}}; }
     else { section.innerHTML="<h3>Rating window closed</h3><p>Ratings can be submitted within 24 hours after a booking is completed.</p>"; }
     $("bookingDetailContent").appendChild(section);
   }
@@ -720,16 +722,18 @@
     if (!localStorage.getItem('token')) return;
     try {
       const detailsWereOpen = !$('bookingDetailPanel').hidden;
-      const openBookingId = refundBookingId;
+      const openBookingId = currentBookingDetailId;
       const refundFormWasOpen = !$('refundForm').hidden;
+      const detailHasFocusedControl = $('bookingDetailContent').contains(document.activeElement);
+      const ratingEditorOpen = Boolean(openBookingId && $('bookingDetailContent').querySelector('.rating-stars'));
       const response = await fetch('/api/bookings/owner', { headers: apiHeaders() });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(result.data)) return;
       bookings = result.data.map(normalizeBooking);
       saveBookings();
-      if (detailsWereOpen && openBookingId && refundFormWasOpen) return;
+      if (detailsWereOpen && openBookingId && (refundFormWasOpen || detailHasFocusedControl || ratingEditorOpen)) return;
       renderBookings();
-      if (detailsWereOpen && openBookingId) openBookingDetails(openBookingId);
+      if (detailsWereOpen && openBookingId) openBookingDetails(openBookingId, false);
     } catch (_) {}
   }
   function populatePetPicker() {

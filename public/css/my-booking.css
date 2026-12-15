@@ -352,6 +352,43 @@
 .payment-demo-note { margin: 12px 0; color: #78819d; font-size: 11px; text-align: center; }
 .pay-now-button { min-height: 48px; }
 
+/* Keep the rating controls compact and make the selected score easy to see. */
+.rating-section .rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.rating-section .rating-stars button {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #cbd9ef;
+  border-radius: 9px;
+  background: #fff;
+  color: #91a0b8;
+  font: inherit;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.rating-section .rating-stars button:hover,
+.rating-section .rating-stars button:focus-visible {
+  border-color: #2877e8;
+  color: #2877e8;
+  outline: none;
+}
+.rating-section .rating-stars button.is-selected,
+.rating-section .rating-summary-stars { color: #2877e8; }
+.rating-section .rating-summary-stars { font-size: 18px; letter-spacing: 1px; }
+.rating-section #ratingReview { width: 100%; box-sizing: border-box; }
+
 /* Operating hours, duration and hourly price */
 .field-help{font-size:11px;color:#78819d;margin:-4px 0 13px;line-height:1.5}
 #bookingTime,#bookingDuration{width:100%;padding:12px;border:1px solid #dce5f2;border-radius:10px;background:#fff;color:#202650;margin-bottom:10px}
