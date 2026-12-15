@@ -243,7 +243,7 @@
     function renderDashboard() {
         let bs = bookings(), ss = databaseSitters, os = databaseOwners;
         let paid = bs.filter(b => String(b.paymentStatus || '').toLowerCase().includes('paid'));
-        let refund = bs.filter(b => b.refundRequest && ['Refund In Progress', 'Refund Approved'].includes(b.refundRequest.status));
+        let refund = databaseRefunds.filter(item => String(item.status || '').toLowerCase() === 'pending');
         let issues = bs.filter(b => /failed|expired|pending/i.test(String(b.paymentStatus || '')));
         
         if ($('#statBookings')) $('#statBookings').textContent = bs.length;
@@ -626,6 +626,13 @@
                 ? completed.map(booking => `<tr><td>${esc(booking.date || '—')}</td><td>${esc(booking.sitterName || '—')}</td><td>${esc(booking.pet || '—')}</td><td>${esc(booking.service || '—')}</td><td>${badge('Completed')}</td></tr>`).join('')
                 : tableEmpty(5, 'Belum ada jadwal selesai pada rentang tanggal ini.');
         }
+
+        const transactionRows = $('#reportPaymentRows');
+        if (transactionRows) {
+            transactionRows.innerHTML = rows.length
+                ? rows.map(payment => `<tr><td>${esc(payment.bookingId || '—')}</td><td>${esc(payment.pet || '—')}</td><td>${esc(payment.owner || '—')}</td><td>${esc(payment.method || '—')}</td><td>${money(payment.amount)}</td><td>${badge(payment.status || '—')}</td><td>${esc(payment.date ? new Date(payment.date).toLocaleDateString('id-ID') : '—')}</td></tr>`).join('')
+                : tableEmpty(7, 'Belum ada transaksi pada rentang tanggal ini.');
+        }
     }
 
     function reportRatingRows() {
@@ -671,6 +678,7 @@
         if (!response.ok) throw new Error(result.message || 'Pengajuan refund gagal dimuat.');
         databaseRefunds = result.data || [];
         renderRefundQueue();
+        renderDashboard();
     }
 
     function renderRefundQueue() {
@@ -1128,7 +1136,7 @@
                 if (document.visibilityState !== 'visible' || liveRefreshInProgress) return;
                 liveRefreshInProgress = true;
                 try {
-                    await Promise.all([loadDatabaseBookings(), loadAdminPayments()]);
+                    await Promise.all([loadDatabaseBookings(), loadAdminPayments(), loadAdminRefunds()]);
                 } catch (error) {
                     console.error('Gagal memperbarui rekap admin:', error);
                 } finally {
