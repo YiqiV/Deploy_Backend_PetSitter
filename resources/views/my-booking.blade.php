@@ -85,6 +85,7 @@
       <div class="status-tabs" role="tablist" aria-label="Filter bookings">
         <button class="status-tab" type="button" data-status="Active" role="tab">Active</button>
         <button class="status-tab selected" type="button" data-status="Upcoming" role="tab" aria-selected="true">Upcoming</button>
+        <button class="status-tab" type="button" data-status="Refund" role="tab">Refund</button>
         <button class="status-tab" type="button" data-status="Completed" role="tab">History</button>
       </div>
       <div id="bookingList" class="booking-list" aria-live="polite"></div>
@@ -96,7 +97,7 @@
         </div>
         <div id="bookingDetailContent"></div>
         <section id="refundSection" class="refund-section" hidden>
-          <div class="refund-heading"><span class="refund-icon">↩</span><div><h3>Refund Request</h3><p>Submit at least 1 hour before the service starts. After submission, the booking is put on hold and the request status appears here. The admin reviews the request; this mockup does not process refunds automatically.</p></div></div>
+          <div class="refund-heading"><span class="refund-icon">↩</span><div><h3>Refund Request</h3><p>Submit at least 1 hour before the service starts. The request is saved to your account and reviewed by Admin. Refund transfers are simulated and are not sent to a bank or e-wallet.</p></div></div>
           <button id="refundToggle" class="refund-toggle" type="button" aria-expanded="false"><span><strong>Request a refund</strong><small>Open the refund form</small></span><span class="refund-toggle-arrow">⌄</span></button>
           <form id="refundForm" class="refund-form" hidden>
             <div class="booking-field"><label for="refundReason">Reason for refund <span class="required-mark">*</span></label><select id="refundReason" name="refundReason" required><option value="">Select a reason</option><option>Change of plans</option><option>Incorrect booking details</option><option>Pet health or emergency</option><option>Service no longer needed</option><option>Other</option></select></div>
@@ -107,7 +108,7 @@
               <div class="booking-field"><label for="refundAccountName">Account holder <span class="required-mark">*</span></label><input id="refundAccountName" name="refundAccountName" required maxlength="80" placeholder="Name on account"></div>
             </div>
             <div class="booking-field"><label for="refundAccountNumber">Account number <span class="required-mark">*</span></label><input id="refundAccountNumber" name="refundAccountNumber" required inputmode="numeric" maxlength="40" placeholder="Bank or e-wallet account number"></div>
-            <p class="refund-notice">Demo flow: Submitted → Admin Review → Approved/Rejected → Refund Returned (if approved). The 1×24-hour estimate starts after admin approval. This mockup is not connected to bank or e-wallet transfers.</p>
+            <p class="refund-notice">Demo flow: Submitted → Admin Review → Approved/Rejected. The 1×24-hour estimate starts after admin approval. This demo does not send bank or e-wallet transfers.</p>
             <button class="primary-button" type="submit">Submit Refund Request</button>
           </form>
           <div id="refundSubmittedNotice" class="refund-submitted" hidden></div>
@@ -190,6 +191,7 @@
     if (booking.status === "Expired") return "Expired";
     if (booking.status === "Cancelled") return "Cancelled";
     if (booking.refundRequest && ["Refund In Progress","Refund Approved","Refund Returned"].includes(booking.refundRequest.status)) return booking.refundRequest.status === "Refund Returned" ? "Cancelled" : "Refund In Progress";
+    if (["Completed", "Complete"].includes(String(booking.status || ""))) return "Completed";
     const start = new Date(`${booking.date}T${booking.time || "00:00"}:00`);
     const end = new Date(`${booking.endDate || booking.date}T${booking.endTime || booking.time || "23:59"}:00`);
     const now = new Date();
@@ -272,7 +274,12 @@
     $("bookingDetailPanel").hidden = true;
     $("bookingList").hidden = false;
 
-    const filtered = bookings.filter(b => currentStatus === "Upcoming" ? ["Upcoming","Refund In Progress","Menunggu Pembayaran"].includes(statusOf(b)) : currentStatus === "Completed" ? ["Completed","Cancelled","Expired"].includes(statusOf(b)) : statusOf(b) === currentStatus);
+    const refundStatuses = ["Refund In Progress", "Refund Approved"];
+    const filtered = bookings.filter(b => currentStatus === "Upcoming"
+      ? ["Upcoming", "Menunggu Pembayaran"].includes(statusOf(b))
+      : currentStatus === "Refund" ? refundStatuses.includes(statusOf(b))
+      : currentStatus === "Completed" ? ["Completed", "Cancelled", "Expired"].includes(statusOf(b))
+      : statusOf(b) === currentStatus);
     if (!filtered.length) {
       $("bookingList").innerHTML = `
         <div class="empty-state">
@@ -386,7 +393,17 @@
       const refundStatus = b.refundRequest.status || "Refund In Progress";
       const refundMessage = refundStatus === "Refund Returned" ? "The refund has been returned. This booking is now Cancelled." : refundStatus === "Refund Approved" ? "Admin approved your refund. The transfer is being processed; this booking remains on hold." : refundStatus === "Refund Rejected" ? "Admin rejected this refund request. Your booking remains active; you may submit a new request while the refund window is open." : "Your booking is on hold while the admin reviews the refund request. The service will not start while the refund is in progress.";
       notice.innerHTML = `<strong>${escapeHTML(refundStatus === "Refund Returned" ? "Refund Returned · Booking Cancelled" : refundStatus)}</strong><p>${refundMessage}</p>${refundStatus === "Refund Rejected" ? "" : "<p>Refund processing: up to 1×24 hours after admin approval.</p>"}${refundStatus === "Refund In Progress" && Date.now() <= refundCutoff(b) ? `<button type="button" class="secondary-button" id="keepBookingButton">Keep This Booking</button>` : ""}`;
-      const keep = document.getElementById("keepBookingButton"); if (keep) keep.onclick = () => { if (Date.now() > refundCutoff(b)) { alert("The booking can no longer be resumed because the refund window has closed."); return; } if (!confirm("Cancel the refund request and continue with this booking?")) return; b.refundRequest = null; b.status = "Upcoming"; saveBookings(); renderRefundSection(b); renderBookings(); openBookingDetails(b.id); };
+      const keep = document.getElementById("keepBookingButton"); if (keep) keep.onclick = async () => {
+        if (Date.now() > refundCutoff(b)) { alert("The booking can no longer be resumed because the refund window has closed."); return; }
+        if (!confirm("Cancel the refund request and continue with this booking?")) return;
+        try {
+          const response = await fetch(`/api/refunds/${encodeURIComponent(b.refundRequest.id)}`, { method: 'DELETE', headers: apiHeaders() });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.message || 'Refund request could not be cancelled.');
+          await syncBookingsFromDatabase();
+          openBookingDetails(b.id);
+        } catch (error) { alert(error.message || 'Refund request could not be cancelled.'); }
+      };
     } else if (upcoming && paid && Date.now() > refundCutoff(b)) {
       notice.hidden = false;
       notice.innerHTML = `<strong>Refund window closed</strong><p>Refund requests must be submitted at least 1 hour before the service starts.</p>`;
@@ -411,28 +428,51 @@
     const reader = new FileReader();
     reader.onload = () => {
       const image = new Image();
-      image.onload = () => {
+      image.onload = async () => {
         const maxSide = 1400, scale = Math.min(1, maxSide / Math.max(image.width, image.height));
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(image.width * scale));
         canvas.height = Math.max(1, Math.round(image.height * scale));
         canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
         const compressedProof = canvas.toDataURL("image/jpeg", 0.76);
-        b.refundRequest = {
-        reason: $("refundReason").value,
-        explanation: $("refundExplanation").value.trim(),
-        proof: compressedProof,
-        bank: $("refundBank").value.trim(),
-        accountName: $("refundAccountName").value.trim(),
-        accountNumber: $("refundAccountNumber").value.trim(),
-        requestedAt: new Date().toISOString(),
-        status: "Refund In Progress",
-        expectedRefund: "Within 1×24 hours after admin approval"
-      };
-      b.status = "Refund In Progress";
-      saveBookings();
-      renderRefundSection(b);
-      alert("Refund request submitted. Admin will review it; the refund is expected within 1×24 hours after approval.");
+        try {
+          const response = await fetch('/api/refunds', {
+            method: 'POST',
+            headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              payment_id: b.paymentId,
+              reason: $("refundReason").value,
+              explanation: $("refundExplanation").value.trim(),
+              proof: compressedProof,
+              bank: $("refundBank").value.trim(),
+              account_name: $("refundAccountName").value.trim(),
+              account_number: $("refundAccountNumber").value.trim()
+            })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const firstError = result.errors ? Object.values(result.errors).flat()[0] : null;
+            throw new Error(firstError || result.message || 'Refund request could not be submitted.');
+          }
+          const refund = result.data;
+          b.refundRequest = {
+            id: refund.id, reason: refund.reason, explanation: refund.explanation,
+            proof: refund.proof, bank: refund.bank, accountName: refund.account_name,
+            accountNumber: refund.account_number, requestedAt: refund.created_at,
+            status: 'Refund In Progress', expectedRefund: 'Within 1×24 hours after admin approval'
+          };
+          saveBookings();
+          currentStatus = 'Refund';
+          document.querySelectorAll('.status-tab').forEach(tab => {
+            const selected = tab.dataset.status === currentStatus;
+            tab.classList.toggle('selected', selected);
+            tab.setAttribute('aria-selected', String(selected));
+          });
+          renderRefundSection(b);
+          alert("Refund request submitted. Admin will review it; the request is now listed under Refund.");
+        } catch (error) {
+          alert(error.message || 'Refund request could not be submitted.');
+        }
       };
       image.onerror = () => alert("Could not process the payment screenshot. Please try another image.");
       image.src = String(reader.result || "");
@@ -446,12 +486,10 @@
   });
 
   $("closeDetails").addEventListener("click", () => {
-    $("bookingDetailPanel").hidden = true;
-    $("bookingList").hidden = false;
+    renderBookings();
   });
   $("backToBookings").addEventListener("click", () => {
-    $("bookingDetailPanel").hidden = true;
-    $("bookingList").hidden = false;
+    renderBookings();
   });
 
   document.querySelectorAll(".status-tab").forEach(tab => {
@@ -595,6 +633,8 @@
     const pet = record.pet || {};
     const sitter = record.sitter || {};
     const payment = record.payment || {};
+    const refund = payment.refund || null;
+    const refundStatus = refund ? ({ pending: 'Refund In Progress', approved: 'Refund Approved', rejected: 'Refund Rejected', refunded: 'Refund Returned' }[String(refund.status || '').toLowerCase()] || refund.status) : null;
     const dateOnly = value => String(value || '').slice(0, 10);
     const timeOnly = value => String(value || '').includes('T') ? String(value).slice(11, 16) : String(value || '').slice(0, 5);
     const startDate = dateOnly(record.start_date);
@@ -621,6 +661,20 @@
       duration, unitType: String(record.service || '').toLowerCase().includes('pet care house') ? 'day + night' : 'hour',
       dayUnits: houseUnits.dayUnits, nightUnits: houseUnits.nightUnits,
       status: record.status || 'Upcoming', paymentStatus,
+      refundRequest: refund ? {
+        id: refund.id,
+        reason: refund.reason,
+        explanation: refund.explanation,
+        proof: refund.proof,
+        bank: refund.bank,
+        accountName: refund.account_name,
+        accountNumber: refund.account_number,
+        requestedAt: refund.created_at,
+        status: refundStatus,
+        adminNote: refund.admin_note,
+        reviewedAt: refund.reviewed_at,
+        expectedRefund: 'Within 1×24 hours after admin approval'
+      } : null,
       paymentMethod: payment.method || '', paymentProvider: payment.gateway_response?.provider || '',
       paymentId: payment.id || null, paymentExpiresAt: new Date(new Date(createdAt).getTime() + 30 * 60 * 1000).getTime(),
       createdAt, note: record.notes || '', amount: Number(record.total_price || payment.amount || 0),
@@ -662,12 +716,17 @@
   async function syncBookingsFromDatabase() {
     if (!localStorage.getItem('token')) return;
     try {
+      const detailsWereOpen = !$('bookingDetailPanel').hidden;
+      const openBookingId = refundBookingId;
+      const refundFormWasOpen = !$('refundForm').hidden;
       const response = await fetch('/api/bookings/owner', { headers: apiHeaders() });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(result.data)) return;
       bookings = result.data.map(normalizeBooking);
       saveBookings();
+      if (detailsWereOpen && openBookingId && refundFormWasOpen) return;
       renderBookings();
+      if (detailsWereOpen && openBookingId) openBookingDetails(openBookingId);
     } catch (_) {}
   }
   function populatePetPicker() {

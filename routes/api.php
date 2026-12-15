@@ -46,6 +46,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/admin/services/{service}', [AdminServiceController::class, 'update']);
         Route::delete('/admin/services/{service}', [AdminServiceController::class, 'destroy']);
         Route::get('/admin/payments', [AdminPaymentController::class, 'index']);
+        Route::get('/admin/refunds', [RefundController::class, 'index']);
         Route::get('/admin/schedule', [AdminScheduleController::class, 'index']);
         Route::get('/admin/settings/house-capacity', [AdminScheduleController::class, 'capacity']);
         Route::put('/admin/settings/house-capacity', [AdminScheduleController::class, 'updateCapacity']);
@@ -70,6 +71,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/bookings/{booking}/simulate-payment', [BookingController::class, 'simulatePayment']);
         Route::post('/refunds', [RefundController::class, 'store']);
         Route::get('/refunds', [RefundController::class, 'index']);
+        Route::delete('/refunds/{id}', [RefundController::class, 'cancel']);
         Route::get('/pets', [PetController::class, 'index'])->name('api.pets.index');
         Route::post('/pets', [PetController::class, 'store'])->name('api.pets.store');
         Route::get('/pets/{pet}', [PetController::class, 'show'])->name('api.pets.show');

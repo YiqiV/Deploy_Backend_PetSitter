@@ -30,4 +30,9 @@ class Payment extends Model
     {
         return $this->belongsTo(Booking::class);
     }
+
+    public function refund()
+    {
+        return $this->hasOne(Refund::class)->latestOfMany();
+    }
 }

@@ -66,7 +66,7 @@ class BookingController extends Controller
     public function ownerBookings(Request $request)
     {
         $bookings = $request->user()->bookings()
-            ->with(['sitter', 'pet', 'payment'])
+            ->with(['sitter', 'pet', 'payment.refund'])
             ->latest()
             ->get();
 

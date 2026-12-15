@@ -24,6 +24,7 @@
     let databaseBookings = [];
     let databaseScheduleBookings = null;
     let databaseServices = [];
+    let databaseRefunds = [];
     let paymentRowsCache = [];
 
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -599,10 +600,29 @@
     }
 
     function refundRequests() {
-        return bookings().filter(booking => booking.refundRequest).map(booking => ({
-            ...booking,
-            refund: booking.refundRequest
-        }));
+        return databaseRefunds.map(refund => {
+            const booking = refund.payment?.booking || {};
+            const status = ({ pending: 'Refund In Progress', approved: 'Refund Approved', rejected: 'Refund Rejected', refunded: 'Refund Returned' })[String(refund.status || '').toLowerCase()] || refund.status;
+            return {
+                id: refund.id,
+                bookingId: booking.id,
+                userEmail: booking.owner?.email || '—',
+                pet: booking.pet?.name || '—',
+                date: booking.start_date || '—',
+                amount: refund.amount,
+                refund: { ...refund, status }
+            };
+        });
+    }
+
+    async function loadAdminRefunds() {
+        const response = await fetch('/api/admin/refunds', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}`, 'Accept': 'application/json' }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Pengajuan refund gagal dimuat.');
+        databaseRefunds = result.data || [];
+        renderRefundQueue();
     }
 
     function renderRefundQueue() {
@@ -614,31 +634,33 @@
             const pending = refund.status === 'Refund In Progress';
             const reason = [refund.reason, refund.explanation].filter(Boolean).join(': ');
             return `<tr>
-                <td>${esc(booking.id || '—')}</td>
+                <td>${esc(booking.bookingId || '—')}</td>
                 <td>${esc(booking.userEmail || booking.userId || 'Demo lokal')}</td>
                 <td>${esc(booking.pet || '—')}</td>
                 <td>${esc(booking.date || '—')}</td>
                 <td>${money(booking.amount || 0)}</td>
                 <td>${esc(reason || '—')}${refund.proof ? `<div><button class="admin-button light" type="button" data-refund-proof="${esc(booking.id)}">Lihat bukti</button></div>` : ''}</td>
                 <td>${badge(refund.status || 'Refund In Progress')}</td>
-                <td>${esc(refund.requestedAt ? new Date(refund.requestedAt).toLocaleString('id-ID') : '—')}</td>
-                <td>${pending ? `<div class="admin-actions"><button class="admin-button" type="button" data-refund-action="approve" data-refund-booking="${esc(booking.id)}">Setujui</button><button class="admin-button danger" type="button" data-refund-action="reject" data-refund-booking="${esc(booking.id)}">Tolak</button></div>` : '—'}</td>
+                <td>${esc(refund.created_at ? new Date(refund.created_at).toLocaleString('id-ID') : '—')}</td>
+                <td>${pending ? `<div class="admin-actions"><button class="admin-button" type="button" data-refund-action="approve" data-refund-id="${esc(refund.id)}">Setujui</button><button class="admin-button danger" type="button" data-refund-action="reject" data-refund-id="${esc(refund.id)}">Tolak</button></div>` : '—'}</td>
             </tr>`;
-        }).join('') : tableEmpty(9, 'Belum ada pengajuan refund di browser ini.');
+        }).join('') : tableEmpty(9, 'Belum ada pengajuan refund di database.');
     }
 
-    function decideRefund(bookingId, decision) {
-        const booking = bookings().find(item => String(item.id) === String(bookingId));
-        if (!booking?._key) throw new Error('Data booking tidak ditemukan di browser ini.');
-        const saved = read(booking._key, []);
-        const original = saved.find(item => String(item.id) === String(bookingId));
-        if (!original?.refundRequest || original.refundRequest.status !== 'Refund In Progress') {
-            throw new Error('Permintaan refund ini sudah ditindaklanjuti atau tidak ditemukan.');
-        }
-        original.refundRequest.status = decision === 'approve' ? 'Refund Approved' : 'Refund Rejected';
-        original.refundRequest.reviewedAt = new Date().toISOString();
-        original.status = decision === 'approve' ? 'Refund In Progress' : 'Upcoming';
-        write(booking._key, saved);
+    async function decideRefund(refundId, decision) {
+        const adminNote = decision === 'reject' ? (window.prompt('Catatan penolakan (opsional):') || '') : '';
+        const response = await fetch(`/api/refunds/${encodeURIComponent(refundId)}/${decision}`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ admin_note: adminNote })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Pengajuan refund gagal diperbarui.');
+        await loadAdminRefunds();
     }
 
     function downloadCsv(filename, records) {
@@ -993,7 +1015,11 @@
         $('#refreshPayments')?.addEventListener('click', () => loadAdminPayments());
 
         renderRefundQueue();
-        $('#refreshRefunds')?.addEventListener('click', renderRefundQueue);
+        loadAdminRefunds().catch(error => {
+            console.error('Gagal memuat pengajuan refund:', error);
+            if ($('#refundRows')) $('#refundRows').innerHTML = tableEmpty(9, esc(error.message));
+        });
+        $('#refreshRefunds')?.addEventListener('click', () => loadAdminRefunds().catch(error => alert(error.message)));
         $('#refundRows')?.addEventListener('click', event => {
             const proofButton = event.target.closest('[data-refund-proof]');
             if (proofButton) {
@@ -1007,12 +1033,9 @@
             const decision = actionButton.dataset.refundAction;
             const verb = decision === 'approve' ? 'menyetujui' : 'menolak';
             if (!window.confirm(`Yakin ${verb} pengajuan refund ini?`)) return;
-            try {
-                decideRefund(actionButton.dataset.refundBooking, decision);
-                renderRefundQueue();
-            } catch (error) {
+            decideRefund(actionButton.dataset.refundId, decision).catch(error => {
                 alert(error.message || 'Pengajuan refund gagal diperbarui.');
-            }
+            });
         });
 
         $('#applyReportFilter')?.addEventListener('click', renderReports);
