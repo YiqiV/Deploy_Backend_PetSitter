@@ -11,10 +11,12 @@ class AdminScheduleController extends Controller
 {
     public function index()
     {
-        $bookings = Booking::with(['owner:id,name,email', 'sitter:id,name,email', 'pet:id,name,type'])
+        $bookings = Booking::with(['owner:id,name,email', 'sitter:id,name,email', 'pet:id,name,type', 'payment'])
             ->orderBy('start_date')
             ->orderBy('start_time')
             ->get();
+
+        $bookings->each(fn (Booking $booking) => $booking->setAttribute('status', $booking->effectiveStatus()));
 
         return response()->json(['data' => $bookings]);
     }
