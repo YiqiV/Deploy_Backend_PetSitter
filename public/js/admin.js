@@ -714,6 +714,27 @@
         }).join('') : tableEmpty(9, 'Belum ada pengajuan refund di database.');
     }
 
+    function showRefundProof(refundId) {
+        const request = refundRequests().find(item => String(item.id) === String(refundId));
+        if (!request?.refund?.proof) {
+            alert('Bukti refund tidak ditemukan. Muat ulang daftar refund lalu coba lagi.');
+            return;
+        }
+
+        let dialog = $('#refundProofDialog');
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.id = 'refundProofDialog';
+            dialog.className = 'admin-dialog';
+            dialog.innerHTML = `<form method="dialog" class="admin-dialog-form"><div class="admin-card-head"><h2>Bukti Pengajuan Refund</h2><button type="submit" class="admin-close" aria-label="Tutup">×</button></div><img alt="Bukti pengajuan refund" style="display:block;max-width:100%;max-height:70vh;margin:0 auto;object-fit:contain;border-radius:12px"></form>`;
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            document.body.appendChild(dialog);
+        }
+
+        dialog.querySelector('img').src = request.refund.proof;
+        if (!dialog.open) dialog.showModal();
+    }
+
     async function decideRefund(refundId, decision) {
         const adminNote = decision === 'reject' ? (window.prompt('Catatan penolakan (opsional):') || '') : '';
         const response = await fetch(`/api/refunds/${encodeURIComponent(refundId)}/${decision}`, {
@@ -1090,8 +1111,7 @@
         $('#refundRows')?.addEventListener('click', event => {
             const proofButton = event.target.closest('[data-refund-proof]');
             if (proofButton) {
-                const request = refundRequests().find(item => String(item.id) === proofButton.dataset.refundProof);
-                if (request?.refund?.proof) window.open(request.refund.proof, '_blank', 'noopener');
+                showRefundProof(proofButton.dataset.refundProof);
                 return;
             }
 
