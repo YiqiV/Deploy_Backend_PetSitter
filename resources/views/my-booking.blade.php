@@ -233,15 +233,22 @@
 
   function findAvailableSitter(service, date, startTime, endDate, endTime) {
     const candidates = sitters;
+    const isHouse = String(service || "").toLowerCase().includes("pet care house");
     const requestedStart = new Date(`${date}T${startTime}:00`).getTime();
     const requestedEnd = new Date(`${endDate}T${endTime}:00`).getTime();
-    const occupied = sitter => bookings.some(b => {
+    const overlappingBookings = sitter => bookings.filter(b => {
       if (b.sitterId !== sitter.id || ["Cancelled","Expired","Refund Returned"].includes(b.status) || b.paymentStatus === "Expired") return false;
       const existingStart = new Date(`${b.date}T${b.time || "07:00"}:00`).getTime();
       const existingEnd = new Date(`${b.endDate || b.date}T${b.endTime || "19:00"}:00`).getTime();
       return requestedStart < existingEnd && requestedEnd > existingStart;
     });
-    return candidates.find(sitter => sitter.availability !== "Unavailable" && !occupied(sitter)) || null;
+    return candidates.find(sitter => {
+      if (sitter.availability === "Unavailable") return false;
+      const conflicts = overlappingBookings(sitter);
+      // Pet Care House can host multiple pets with one sitter. The API checks
+      // the shared house capacity; the browser only avoids mixing in-home visits.
+      return isHouse ? conflicts.every(b => String(b.service || "").toLowerCase().includes("pet care house")) : conflicts.length === 0;
+    }) || null;
   }
 
   function resolveBookingPetPhoto(booking) {
@@ -517,12 +524,8 @@
       }
       duration = units;
     }
-    if (isHouse) {
-      const capacity = (() => { try { return Number(JSON.parse(localStorage.getItem('petcareHouseCapacity') || '{"total":12}').total || 12); } catch(e) { return 12; } })();
-      let houseBookings = 0;
-      for (let i=0;i<localStorage.length;i++) { const key=localStorage.key(i); if(key && key.startsWith('petcareBookings_')) { try { houseBookings += JSON.parse(localStorage.getItem(key)||'[]').filter(b => { if(!String(b.service||'').includes('Pet Care House') || ['Cancelled','Expired','Refund Returned'].includes(b.status) || b.paymentStatus === 'Expired') return false; const bs=new Date(`${b.date}T${b.time||'07:00'}:00`).getTime(), be=new Date(`${b.endDate||b.date}T${b.endTime||'19:00'}:00`).getTime(), rs=new Date(`${date}T${time}:00`).getTime(), re=new Date(`${endDate||date}T${finalEndTime||'19:00'}:00`).getTime(); return rs < be && re > bs; }).length; } catch(e) {} } }
-      if (houseBookings >= capacity) { alert('Kapasitas Pet Care House sedang penuh. Silakan pilih jadwal lain.'); return; }
-    }
+    // Capacity is checked by the API against shared database bookings. This
+    // browser cache only contains local data and can disagree across owners.
     selectedSitter = findAvailableSitter(service, date, time, endDate, finalEndTime || "19:00");
     if (!selectedSitter) {
       const suggestions=[];
@@ -852,6 +855,9 @@
   showPage(requestedSection);
   Promise.all([syncPetsFromDatabase(), syncSittersFromDatabase(), syncBookingsFromDatabase(), syncServiceCatalog()])
     .finally(() => { initialBookButton.disabled = false; });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible' && !$('bookingsPage').hidden) syncBookingsFromDatabase();
+  }, 10000);
 })();
 </script>
 <script src="../js/petcare-language.js"></script>

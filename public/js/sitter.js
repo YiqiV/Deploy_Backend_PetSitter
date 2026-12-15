@@ -463,3 +463,18 @@ async function init() {
 }
 
 init();
+
+// Keep booking lists and active chats aligned with owner/admin changes without
+// refreshing the whole page. Chat messages themselves are polled by chat-room.
+let sitterRefreshInProgress = false;
+window.setInterval(async () => {
+    if (document.visibilityState !== 'visible' || sitterRefreshInProgress
+        || !['dashboard', 'bookings', 'schedule', 'messages'].includes(page)) return;
+    sitterRefreshInProgress = true;
+    try {
+        await loadSitterData();
+        (routes[page] || dashboard)();
+    } finally {
+        sitterRefreshInProgress = false;
+    }
+}, 10000);

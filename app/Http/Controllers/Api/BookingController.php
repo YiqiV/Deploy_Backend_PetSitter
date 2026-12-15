@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Pet;
 use App\Models\SitterProfile;
 use App\Models\User;
+use App\Notifications\PetCareNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,8 @@ class BookingController extends Controller
             ->latest()
             ->get();
 
+        $bookings->each(fn (Booking $booking) => $booking->setAttribute('status', $booking->effectiveStatus()));
+
         return response()->json(['success' => true, 'data' => $bookings]);
     }
 
@@ -66,6 +69,8 @@ class BookingController extends Controller
             ->with(['sitter', 'pet', 'payment'])
             ->latest()
             ->get();
+
+        $bookings->each(fn (Booking $booking) => $booking->setAttribute('status', $booking->effectiveStatus()));
 
         return response()->json(['success' => true, 'data' => $bookings]);
     }
@@ -99,29 +104,54 @@ class BookingController extends Controller
             throw ValidationException::withMessages(['sitter_id' => ['Pet Sitter ini tidak tersedia. Silakan pilih jadwal atau sitter lain.']]);
         }
 
-        $start = CarbonImmutable::parse($data['start_date'] . ' ' . $data['start_time']);
-        $end = CarbonImmutable::parse($data['end_date'] . ' ' . $data['end_time']);
+        $start = CarbonImmutable::parse($data['start_date'] . ' ' . $data['start_time'], 'Asia/Jakarta');
+        $end = CarbonImmutable::parse($data['end_date'] . ' ' . $data['end_time'], 'Asia/Jakarta');
         if ($end->lessThanOrEqualTo($start)) {
             throw ValidationException::withMessages(['end_time' => ['Waktu selesai harus setelah waktu mulai.']]);
-        }
-
-        $overlap = Booking::query()
-            ->where('sitter_id', $sitter->id)
-            ->whereNotIn('status', ['Cancelled', 'Expired', 'Refund Returned'])
-            ->get(['start_date', 'start_time', 'end_date', 'end_time'])
-            ->contains(function (Booking $booking) use ($start, $end) {
-                $existingStart = CarbonImmutable::parse($booking->start_date . ' ' . $booking->start_time);
-                $existingEnd = CarbonImmutable::parse($booking->end_date . ' ' . $booking->end_time);
-                return $start->lessThan($existingEnd) && $end->greaterThan($existingStart);
-            });
-
-        if ($overlap) {
-            throw ValidationException::withMessages(['sitter_id' => ['Pet Sitter sudah memiliki booking pada jadwal tersebut. Silakan pilih jadwal lain.']]);
         }
 
         $pet = Pet::where('user_id', $owner->id)->findOrFail($data['pet_id']);
         $service = DB::table('services')->where('name', $data['service'])->where('is_active', true)->first();
         $isHouse = str_contains(strtolower($service->name), 'pet care house');
+
+        $activeBookings = Booking::query()
+            ->whereNotIn('status', ['Cancelled', 'Expired', 'Completed', 'Complete', 'Refund In Progress', 'Refund Approved', 'Refund Returned'])
+            ->where('start_date', '<=', $data['end_date'])
+            ->where('end_date', '>=', $data['start_date'])
+            ->get(['sitter_id', 'service', 'status', 'start_date', 'start_time', 'end_date', 'end_time'])
+            ->filter(function (Booking $booking) use ($start, $end) {
+                $existingStart = CarbonImmutable::parse($booking->start_date . ' ' . $booking->start_time, 'Asia/Jakarta');
+                $existingEnd = CarbonImmutable::parse($booking->end_date . ' ' . $booking->end_time, 'Asia/Jakarta');
+                return $start->lessThan($existingEnd) && $end->greaterThan($existingStart);
+            });
+
+        if ($isHouse) {
+            // A House booking represents one pet. Several pets may stay at once,
+            // including with the same sitter, until the shared house capacity is reached.
+            $houseBookings = $activeBookings->filter(fn (Booking $booking) =>
+                str_contains(strtolower((string) $booking->service), 'pet care house')
+            );
+            $capacitySetting = DB::table('petcare_settings')->where('key', 'house_capacity')->first();
+            $capacity = max(1, (int) ($capacitySetting?->value ?? 12));
+
+            if ($houseBookings->count() >= $capacity) {
+                throw ValidationException::withMessages(['service' => ["Kapasitas Pet Care House penuh untuk jadwal ini ({$capacity} hewan)."]]);
+            }
+
+            $sitterConflict = $activeBookings->contains(fn (Booking $booking) =>
+                (int) $booking->sitter_id === (int) $sitter->id
+                && !str_contains(strtolower((string) $booking->service), 'pet care house')
+            );
+        } else {
+            $sitterConflict = $activeBookings->contains(fn (Booking $booking) =>
+                (int) $booking->sitter_id === (int) $sitter->id
+            );
+        }
+
+        if ($sitterConflict) {
+            throw ValidationException::withMessages(['sitter_id' => ['Pet Sitter sudah memiliki booking pada jadwal tersebut. Silakan pilih jadwal lain.']]);
+        }
+
         $amount = $isHouse
             ? ((int) $service->price * $data['day_units']) + (((int) $service->price + 25000) * $data['night_units'])
             : (int) $service->price * $data['duration'];
@@ -166,17 +196,35 @@ class BookingController extends Controller
     {
         abort_unless($booking->owner_id === $request->user()->id, 404);
 
-        $payment = DB::transaction(function () use ($booking) {
+        [$payment, $wasAwaitingPayment] = DB::transaction(function () use ($booking) {
             $payment = Payment::where('booking_id', $booking->id)->lockForUpdate()->firstOrFail();
-            if ($payment->status === 'Menunggu Pembayaran') {
+            $wasAwaitingPayment = $payment->status === 'Menunggu Pembayaran';
+            if ($wasAwaitingPayment) {
                 $payment->update([
                     'status' => 'Paid (Demo)',
                     'paid_at' => now(),
                     'gateway_response' => ['provider' => 'PetCare Simulation', 'demo' => true],
                 ]);
             }
-            return $payment->fresh();
+            return [$payment->fresh(), $wasAwaitingPayment];
         });
+
+        if ($wasAwaitingPayment && preg_match('/^paid\b/i', (string) $payment->status)) {
+            $booking->load(['sitter', 'pet']);
+            $petName = $booking->pet?->name ?? 'hewan';
+            $booking->sitter?->notify(new PetCareNotification(
+                'booking_paid',
+                'Booking baru dikonfirmasi',
+                "Pembayaran demo untuk {$petName} sudah tercatat. Periksa jadwal booking Anda.",
+                '/sitter/bookings'
+            ));
+            $request->user()->notify(new PetCareNotification(
+                'payment_paid',
+                'Pembayaran berhasil',
+                "Pembayaran demo untuk booking {$petName} sudah tercatat.",
+                '/my-booking#bookings'
+            ));
+        }
 
         return response()->json([
             'success' => true,
@@ -189,8 +237,19 @@ class BookingController extends Controller
     {
         $request->validate(['status' => 'required|in:Upcoming,Active,Completed,Complete,Cancelled']);
         $booking = Booking::where('sitter_id', $request->user()->id)->findOrFail($id);
-        $booking->status = $request->status === 'Complete' ? 'Completed' : $request->status;
+        $newStatus = $request->status === 'Complete' ? 'Completed' : $request->status;
+        $changed = $booking->status !== $newStatus;
+        $booking->status = $newStatus;
         $booking->save();
+        if ($changed) {
+            $booking->load(['owner', 'pet']);
+            $booking->owner?->notify(new PetCareNotification(
+                'booking_status',
+                'Status booking diperbarui',
+                'Status perawatan ' . ($booking->pet?->name ?? 'hewan Anda') . " berubah menjadi {$newStatus}.",
+                '/my-booking#bookings'
+            ));
+        }
         return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui', 'data' => $booking]);
     }
 
@@ -216,6 +275,7 @@ class BookingController extends Controller
 
         $sitterProfile = SitterProfile::where('user_id', $booking->sitter_id)->first();
         $data = $booking->toArray();
+        $data['status'] = $booking->effectiveStatus();
         $data['sitter_profile'] = [
             'bio' => $sitterProfile?->bio,
             'city' => $sitterProfile?->city,

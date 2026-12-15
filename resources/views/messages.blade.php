@@ -103,7 +103,15 @@
         }
     }
 
-    loadConversations();
+    let loading = false;
+    const refreshInbox = async () => {
+        if (loading || document.visibilityState !== 'visible') return;
+        loading = true;
+        try { await loadConversations(); }
+        finally { loading = false; }
+    };
+    refreshInbox();
+    window.setInterval(refreshInbox, 10000);
 })();
 </script>
 @endpush

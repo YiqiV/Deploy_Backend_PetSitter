@@ -11,7 +11,7 @@ class AdminScheduleController extends Controller
 {
     public function index()
     {
-        $bookings = Booking::with(['owner:id,name,email', 'sitter:id,name,email', 'pet:id,name,species'])
+        $bookings = Booking::with(['owner:id,name,email', 'sitter:id,name,email', 'pet:id,name,type'])
             ->orderBy('start_date')
             ->orderBy('start_time')
             ->get();
@@ -35,17 +35,10 @@ class AdminScheduleController extends Controller
         ]);
 
         $now = now();
-        $setting = DB::table('petcare_settings')->where('key', 'house_capacity');
-        if ($setting->exists()) {
-            $setting->update(['value' => (string) $data['capacity'], 'updated_at' => $now]);
-        } else {
-            DB::table('petcare_settings')->insert([
-                'key' => 'house_capacity',
-                'value' => (string) $data['capacity'],
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
+        DB::table('petcare_settings')->updateOrInsert(
+            ['key' => 'house_capacity'],
+            ['value' => (string) $data['capacity'], 'updated_at' => $now, 'created_at' => $now]
+        );
 
         return response()->json([
             'message' => 'Kapasitas Pet Care House berhasil disimpan.',

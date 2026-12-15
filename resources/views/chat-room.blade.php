@@ -92,26 +92,44 @@
       location.replace(loginUrl);
       throw new Error('Please log in again.');
     }
-    if (!response.ok) throw new Error(result.message || 'Chat gagal dimuat.');
+    if (!response.ok) {
+      const error = new Error(result.message || 'Chat gagal dimuat.');
+      error.status = response.status;
+      throw error;
+    }
     return result.data;
   }
 
   let activeBooking = null;
   let latestMessageId = 0;
-  function renderMessages(messages) {
-    $('chatArea').innerHTML = messages.length ? messages.map(message => {
+  let messagesLoaded = false;
+  function messageMarkup(messages) {
+    return messages.map(message => {
       const mine = String(message.sender_id) === String(user.id);
       const createdAt = message.created_at ? new Date(message.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
       return `<div class="message-row ${mine ? 'mine' : ''}"><div class="message-bubble ${mine ? 'mine' : ''}"><p>${esc(message.message)}</p><time>${esc(createdAt)}</time></div></div>`;
-    }).join('') : '<div class="empty-state"><p>Belum ada pesan. Kirim pesan pertama untuk memulai percakapan.</p></div>';
-    $('chatArea').scrollTop = $('chatArea').scrollHeight;
+    }).join('');
+  }
+  function renderMessages(messages, append = false) {
+    const chatArea = $('chatArea');
+    if (append) {
+      if (messages.length) {
+        chatArea.querySelector('.empty-state')?.remove();
+        chatArea.insertAdjacentHTML('beforeend', messageMarkup(messages));
+      }
+    } else {
+      chatArea.innerHTML = messages.length ? messageMarkup(messages) : '<div class="empty-state"><p>Belum ada pesan. Kirim pesan pertama untuk memulai percakapan.</p></div>';
+    }
+    if (messages.length) chatArea.scrollTop = chatArea.scrollHeight;
     latestMessageId = Math.max(latestMessageId, ...messages.map(message => Number(message.id) || 0));
   }
 
   async function loadMessages() {
     if (!activeBooking || activeBooking.status !== 'Active') return;
-    const messages = await request(`/api/messages?booking_id=${encodeURIComponent(bookingId)}`);
-    renderMessages(Array.isArray(messages) ? messages : []);
+    const messages = await request(`/api/messages?booking_id=${encodeURIComponent(bookingId)}&after_id=${latestMessageId}`);
+    const list = Array.isArray(messages) ? messages : [];
+    renderMessages(list, messagesLoaded);
+    messagesLoaded = true;
   }
 
   async function init() {
@@ -175,7 +193,17 @@
       $('careScheduleInput').value = '';
     });
 
-    window.setInterval(() => loadMessages().catch(() => {}), 5000);
+    const pollMessages = async () => {
+      try {
+        await loadMessages();
+      } catch (error) {
+        if (error.status === 403) {
+          window.clearInterval(polling);
+          closed(error.message);
+        }
+      }
+    };
+    const polling = window.setInterval(pollMessages, 2500);
   }
 
   init();

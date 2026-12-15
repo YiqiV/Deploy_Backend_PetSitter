@@ -20,6 +20,7 @@
     <header class="topline">
         <a href="{{ url('/home') }}" aria-label="Back">‹</a>
         <h1>Notifications</h1>
+        <span class="pill" id="unreadCount">0 belum dibaca</span>
     </header>
     
     <div id="notificationList"></div>
@@ -38,55 +39,71 @@
 <script>
 (() => {
     const box = document.getElementById('notificationList');
+    const unreadCount = document.getElementById('unreadCount');
     const token = localStorage.getItem('token');
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
 
     if (!token) {
         window.location.replace("{{ url('/login') }}");
         return;
     }
 
-    box.innerHTML = '<p style="text-align:center; color:#71829a;">Memuat notifikasi...</p>';
-
-    fetch('/api/notifications', {
-        method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/json'
-        }
-    })
-    .then(response => {
-        if (response.status === 401) {
-            localStorage.removeItem('token');
-            window.location.replace("{{ url('/login') }}");
-            throw new Error('Unauthorized');
-        }
-        if (!response.ok) throw new Error('Not Found');
-        return response.json();
-    })
-    .then(res => {
-        const list = res.data || [];
-        
-        if (list.length > 0) {
-            box.innerHTML = list.map(n => `
-                <article class="card notif-item">
-                    <span class="notif-icon">🔔</span>
+    let loading = false;
+    async function loadNotifications() {
+        if (loading || document.visibilityState !== 'visible') return;
+        loading = true;
+        try {
+            const response = await fetch('/api/notifications', {
+                headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+            });
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                window.location.replace("{{ url('/login') }}");
+                return;
+            }
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || 'Notifikasi gagal dimuat.');
+            const list = result.data || [];
+            unreadCount.textContent = `${Number(result.unread_count) || 0} belum dibaca`;
+            box.innerHTML = list.length ? list.map(n => `
+                <a class="card notif-item" href="${escapeHtml(n.url || '/notifications')}" data-notification-id="${escapeHtml(n.id)}" style="text-decoration:none;${n.read_at ? 'opacity:.72' : ''}">
+                    <span class="notif-icon">${n.read_at ? '✓' : '🔔'}</span>
                     <div>
-                        <strong>${n.title}</strong>
-                        <p>${n.message}</p>
+                        <strong>${escapeHtml(n.title)}</strong>
+                        <p>${escapeHtml(n.message)}</p>
+                        <small>${n.created_at ? escapeHtml(new Date(n.created_at).toLocaleString('id-ID')) : ''}</small>
                     </div>
-                </article>
-            `).join('');
-        } else {
-            showEmptyState();
+                </a>
+            `).join('') : showEmptyState();
+        } catch (error) {
+            box.innerHTML = `<section class="card notif-empty"><p>${escapeHtml(error.message)}</p></section>`;
+        } finally {
+            loading = false;
         }
-    })
-    .catch(err => {
-        console.warn('API Notifikasi belum siap. Menampilkan Empty State.');
-        showEmptyState();
+    }
+
+    box.addEventListener('click', async event => {
+        const item = event.target.closest('[data-notification-id]');
+        if (!item) return;
+        event.preventDefault();
+        const destination = item.getAttribute('href');
+        try {
+            await fetch(`/api/notifications/${encodeURIComponent(item.dataset.notificationId)}/read`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+            });
+        } finally {
+            window.location.href = destination;
+        }
     });
 
+    loadNotifications();
+    window.setInterval(loadNotifications, 10000);
+
     function showEmptyState() {
-        box.innerHTML = `
+        return `
             <section class="card notif-empty">
                 <div style="font-size:38px">🔔</div>
                 <h2>No notifications yet</h2>

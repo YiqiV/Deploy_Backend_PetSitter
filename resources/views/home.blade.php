@@ -19,7 +19,7 @@
       </div>
 
       <a class="profile-shortcut notification-shortcut" href="{{ url('/notifications') }}" aria-label="Notifications" title="Notifications">
-        <span aria-hidden="true">🔔</span><span class="notification-dot" aria-hidden="true"></span>
+        <span aria-hidden="true">🔔</span><span class="notification-dot" id="notificationDot" aria-hidden="true" hidden></span>
       </a>
     </header>
 
@@ -122,6 +122,31 @@
     window.location.replace("{{ url('/login') }}");
     return;
   }
+
+  const notificationDot = document.getElementById('notificationDot');
+  let loadingNotifications = false;
+  async function refreshNotificationBadge() {
+    if (loadingNotifications || document.visibilityState !== 'visible') return;
+    loadingNotifications = true;
+    try {
+      const response = await fetch('/api/notifications', {
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+      });
+      if (!response.ok) return;
+      const result = await response.json();
+      const count = Number(result.unread_count) || 0;
+      notificationDot.hidden = count === 0;
+      const label = count ? `${count} unread notifications` : 'No unread notifications';
+      document.querySelector('.notification-shortcut')?.setAttribute('aria-label', label);
+      document.querySelector('.notification-shortcut')?.setAttribute('title', label);
+    } catch (_) {
+      // Notification badge is non-blocking; the notification page shows errors.
+    } finally {
+      loadingNotifications = false;
+    }
+  }
+  refreshNotificationBadge();
+  window.setInterval(refreshNotificationBadge, 10000);
 
   fetch('/api/user', {
     method: 'GET',

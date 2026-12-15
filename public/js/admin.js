@@ -711,6 +711,16 @@
             if ($('#scheduleRows')) $('#scheduleRows').innerHTML = tableEmpty(6, esc(error.message));
             if ($('#capacityUsage')) $('#capacityUsage').textContent = error.message;
         });
+        let scheduleRefreshInProgress = false;
+        if (window.location.pathname.replace(/\/$/, '') === '/admin/schedule') {
+            window.setInterval(async () => {
+                if (document.visibilityState !== 'visible' || scheduleRefreshInProgress) return;
+                scheduleRefreshInProgress = true;
+                try { await loadAdminSchedule(); }
+                catch (error) { console.error('Gagal memperbarui jadwal admin:', error); }
+                finally { scheduleRefreshInProgress = false; }
+            }, 15000);
+        }
 
         // Logout API
         $('#adminLogout')?.addEventListener('click', () => {
