@@ -20,7 +20,15 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (!$user) {
+            $message = $data['role'] === 'pet_sitter'
+                ? 'Email atau akun Pet Sitter belum terdaftar.'
+                : 'Email atau akun belum terdaftar.';
+
+            return response()->json(['message' => $message], 404);
+        }
+
+        if (!Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Email atau password salah.'],
             ]);
