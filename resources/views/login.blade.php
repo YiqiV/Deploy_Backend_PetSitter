@@ -149,7 +149,7 @@
 
       } else {
         messageEl.textContent = selectedRole === 'admin'
-          ? 'Hanya akun Admin yang dapat login melalui pilihan ini. Pastikan email dan password akun Admin benar.'
+          ? 'Hanya akun Admin yang dapat login melalui pilihan ini.'
           : (res.body.message || 'Email atau password salah.');
         messageEl.style.color = 'red';
       }
