@@ -33,11 +33,19 @@ class BookingController extends Controller
             ->where('users.is_active', true)
             ->where('sitter_profiles.is_available', true)
             ->orderBy('users.name')
-            ->get([
+            ->select([
                 'users.id', 'users.name', 'users.photo',
                 'sitter_profiles.bio', 'sitter_profiles.city',
                 'sitter_profiles.price_per_day', 'sitter_profiles.rating',
             ])
+            ->selectSub(
+                DB::table('bookings')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('bookings.sitter_id', 'users.id')
+                    ->whereNotNull('bookings.rating'),
+                'ratings_count'
+            )
+            ->get()
             ->map(fn (User $sitter) => [
                 'id' => $sitter->id,
                 'name' => $sitter->name,
@@ -46,6 +54,7 @@ class BookingController extends Controller
                 'city' => $sitter->city,
                 'price_per_day' => $sitter->price_per_day,
                 'rating' => $sitter->rating,
+                'ratings_count' => (int) $sitter->ratings_count,
             ]);
 
         return response()->json(['data' => $sitters]);
@@ -240,6 +249,11 @@ class BookingController extends Controller
         $newStatus = $request->status === 'Complete' ? 'Completed' : $request->status;
         $changed = $booking->status !== $newStatus;
         $booking->status = $newStatus;
+        if ($newStatus === 'Completed' && !$booking->completed_at) {
+            $booking->completed_at = now();
+        } elseif ($newStatus !== 'Completed') {
+            $booking->completed_at = null;
+        }
         $booking->save();
         if ($changed) {
             $booking->load(['owner', 'pet']);
@@ -251,6 +265,46 @@ class BookingController extends Controller
             ));
         }
         return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui', 'data' => $booking]);
+    }
+
+    public function rateSitter(Request $request, $id)
+    {
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'review' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $booking = Booking::where('owner_id', $request->user()->id)->findOrFail($id);
+        abort_unless($booking->effectiveStatus() === 'Completed', 409, 'Rating bisa diberikan setelah booking selesai.');
+        if ($booking->rating !== null) {
+            throw ValidationException::withMessages(['rating' => ['Rating untuk booking ini sudah dikirim.']]);
+        }
+
+        $completedAt = $booking->completed_at
+            ? CarbonImmutable::parse($booking->completed_at)
+            : CarbonImmutable::parse($booking->end_date . ' ' . $booking->end_time, 'Asia/Jakarta');
+        if (now()->greaterThan($completedAt->addHours(24))) {
+            throw ValidationException::withMessages(['rating' => ['Batas waktu rating 24 jam setelah booking selesai sudah lewat.']]);
+        }
+
+        $booking = DB::transaction(function () use ($booking, $data) {
+            $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if ($locked->rating !== null) {
+                throw ValidationException::withMessages(['rating' => ['Rating untuk booking ini sudah dikirim.']]);
+            }
+
+            $locked->rating = $data['rating'];
+            $locked->review = trim((string) ($data['review'] ?? '')) ?: null;
+            $locked->rated_at = now();
+            $locked->save();
+
+            $average = Booking::where('sitter_id', $locked->sitter_id)->whereNotNull('rating')->avg('rating');
+            SitterProfile::where('user_id', $locked->sitter_id)->update(['rating' => round((float) $average, 2)]);
+
+            return $locked->fresh(['sitter', 'pet', 'payment']);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Rating berhasil disimpan.', 'data' => $booking]);
     }
 
     public function updateNotes(Request $request, $id)

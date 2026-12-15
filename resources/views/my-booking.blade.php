@@ -368,8 +368,8 @@
     const completedAt = new Date(b.completedAt || `${b.endDate || b.date}T${b.endTime || b.time || "23:59"}:00`).getTime();
     const inWindow = Date.now() >= completedAt && Date.now() <= completedAt + 24*60*60*1000;
     const section = document.createElement("section"); section.id="ratingSection"; section.className="rating-section";
-    if (b.rating) { section.innerHTML=`<h3>Thanks for rating ${escapeHTML(b.sitterName || "your sitter")}!</h3><p>Your rating: ${"★".repeat(Number(b.rating))}${"☆".repeat(5-Number(b.rating))}</p>`; }
-    else if (inWindow) { section.innerHTML=`<h3>How was your pet's care?</h3><p>A 1–5 star rating is required within 24 hours after the service ends. A written review is optional (maximum 500 characters).</p><div class="rating-stars" role="radiogroup" aria-label="Rate sitter">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${n}" aria-label="${n} stars">☆</button>`).join("")}</div><textarea id="ratingReview" rows="3" maxlength="500" placeholder="Write a short review (optional)"></textarea><button class="primary-button" id="submitRating" type="button" disabled>Submit Rating</button>`; let chosen=0; section.querySelectorAll("[data-rate]").forEach(btn=>btn.onclick=()=>{chosen=Number(btn.dataset.rate);section.querySelectorAll("[data-rate]").forEach(x=>x.textContent=Number(x.dataset.rate)<=chosen?"★":"☆");section.querySelector("#submitRating").disabled=false;}); section.querySelector("#submitRating").onclick=()=>{if(!chosen)return;b.rating=chosen;b.review=section.querySelector("#ratingReview").value.trim();b.ratedAt=new Date().toISOString();saveBookings();renderRatingSection(b);}; }
+    if (b.rating) { section.innerHTML=`<h3>Thanks for rating ${escapeHTML(b.sitterName || "your sitter")}!</h3><p>Your rating: ${"★".repeat(Number(b.rating))}${"☆".repeat(5-Number(b.rating))}</p>${b.review?`<p>${escapeHTML(b.review)}</p>`:""}`; }
+    else if (inWindow) { section.innerHTML=`<h3>How was your pet's care?</h3><p>Give a rating within 24 hours after the sitter marks the booking complete. A written review is optional (maximum 500 characters).</p><div class="rating-stars" role="radiogroup" aria-label="Rate sitter">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${n}" aria-label="${n} stars">☆</button>`).join("")}</div><textarea id="ratingReview" rows="3" maxlength="500" placeholder="Write a short review (optional)"></textarea><p id="ratingError" role="alert"></p><button class="primary-button" id="submitRating" type="button" disabled>Submit Rating</button>`; let chosen=0; section.querySelectorAll("[data-rate]").forEach(btn=>btn.onclick=()=>{chosen=Number(btn.dataset.rate);section.querySelectorAll("[data-rate]").forEach(x=>x.textContent=Number(x.dataset.rate)<=chosen?"★":"☆");section.querySelector("#submitRating").disabled=false;}); section.querySelector("#submitRating").onclick=async()=>{if(!chosen)return;const submit=section.querySelector("#submitRating"),error=section.querySelector("#ratingError");submit.disabled=true;error.textContent="";try{const response=await fetch(`/api/bookings/${encodeURIComponent(b.id)}/rating`,{method:"POST",headers:{...apiHeaders(),"Content-Type":"application/json"},body:JSON.stringify({rating:chosen,review:section.querySelector("#ratingReview").value.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.errors?Object.values(result.errors).flat()[0]:result.message||"Rating gagal disimpan.");b.rating=result.data.rating;b.review=result.data.review;b.ratedAt=result.data.rated_at;saveBookings();renderRatingSection(b);}catch(e){error.textContent=e.message||"Rating gagal disimpan.";submit.disabled=false;}}; }
     else { section.innerHTML="<h3>Rating window closed</h3><p>Ratings can be submitted within 24 hours after a booking is completed.</p>"; }
     $("bookingDetailContent").appendChild(section);
   }
@@ -661,6 +661,9 @@
       duration, unitType: String(record.service || '').toLowerCase().includes('pet care house') ? 'day + night' : 'hour',
       dayUnits: houseUnits.dayUnits, nightUnits: houseUnits.nightUnits,
       status: record.status || 'Upcoming', paymentStatus,
+      rating: record.rating ?? null, review: record.review || '',
+      completedAt: record.completed_at || record.completedAt || null,
+      ratedAt: record.rated_at || record.ratedAt || null,
       refundRequest: refund ? {
         id: refund.id,
         reason: refund.reason,
@@ -705,7 +708,7 @@
       sitters.splice(0, sitters.length, ...result.data.map(sitter => ({
         id: String(sitter.id), name: sitter.name, role: 'Pet Sitter',
         experience: 'PetCare team', location: sitter.city || 'PetCare',
-        rating: String(sitter.rating ?? '—'), reviews: 0,
+        rating: String(sitter.rating ?? '—'), reviews: Number(sitter.ratings_count || 0),
         rate: Number(sitter.price_per_day || 75000), service: 'Both',
         initials: String(sitter.name || 'PS').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(),
         photo: sitter.photo_url || '', description: sitter.bio || 'Pet Sitter PetCare yang tersedia.'

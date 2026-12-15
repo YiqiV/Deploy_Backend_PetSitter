@@ -20,6 +20,10 @@ class Booking extends Model
         'status',
         'total_price',
         'notes',
+        'completed_at',
+        'rating',
+        'review',
+        'rated_at',
     ];
 
     // Relasi ke tabel Pets

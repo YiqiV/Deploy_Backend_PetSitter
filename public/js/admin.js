@@ -86,6 +86,8 @@
                 id: String(record.id), date: startDate, endDate, time: startTime, endTime,
                 createdAt: record.created_at, pet: record.pet?.name || '—',
                 sitterName: record.sitter?.name || '—', userId: record.owner?.email || record.owner_id,
+                sitterId: String(record.sitter_id || ''), rating: record.rating == null ? null : Number(record.rating),
+                review: record.review || '', ratedAt: record.rated_at || '', completedAt: record.completed_at || '',
                 service: record.service, status: record.status || 'Upcoming',
                 paymentStatus: payment.status || 'Menunggu Pembayaran',
                 paymentMethod: payment.method || '', amount: Number(record.total_price || payment.amount || 0),
@@ -597,6 +599,52 @@
         const successful = rows.filter(payment => /paid|success|berhasil|completed/i.test(String(payment.status || '')));
         $('#reportTransactions').textContent = String(successful.length);
         $('#reportRevenue').textContent = money(successful.reduce((sum, payment) => sum + Number(payment.amount || 0), 0));
+
+        const start = $('#reportStart')?.value || '';
+        const end = $('#reportEnd')?.value || '';
+        const inDateRange = booking => (!start || booking.date >= start) && (!end || booking.date <= end);
+        const filteredBookings = databaseBookings.filter(inDateRange);
+        const ratingsBySitter = new Map();
+        filteredBookings.filter(booking => booking.rating !== null).forEach(booking => {
+            const key = booking.sitterId || booking.sitterName;
+            const entry = ratingsBySitter.get(key) || { name: booking.sitterName, ratings: [] };
+            entry.ratings.push(booking.rating);
+            ratingsBySitter.set(key, entry);
+        });
+        const ratingRows = $('#ratingRows');
+        if (ratingRows) {
+            const ratings = [...ratingsBySitter.values()].sort((a, b) => a.name.localeCompare(b.name));
+            ratingRows.innerHTML = ratings.length
+                ? ratings.map(entry => `<tr><td>${esc(entry.name)}</td><td>${entry.ratings.length}</td><td>${(entry.ratings.reduce((sum, value) => sum + value, 0) / entry.ratings.length).toFixed(2)} / 5</td></tr>`).join('')
+                : tableEmpty(3, 'Belum ada rating pada rentang tanggal ini.');
+        }
+
+        const completed = filteredBookings.filter(booking => bstatus(booking) === 'Completed');
+        const completedRows = $('#completedScheduleRows');
+        if (completedRows) {
+            completedRows.innerHTML = completed.length
+                ? completed.map(booking => `<tr><td>${esc(booking.date || '—')}</td><td>${esc(booking.sitterName || '—')}</td><td>${esc(booking.pet || '—')}</td><td>${esc(booking.service || '—')}</td><td>${badge('Completed')}</td></tr>`).join('')
+                : tableEmpty(5, 'Belum ada jadwal selesai pada rentang tanggal ini.');
+        }
+    }
+
+    function reportRatingRows() {
+        const start = $('#reportStart')?.value || '';
+        const end = $('#reportEnd')?.value || '';
+        const grouped = new Map();
+        databaseBookings.filter(booking => booking.rating !== null && (!start || booking.date >= start) && (!end || booking.date <= end)).forEach(booking => {
+            const key = booking.sitterId || booking.sitterName;
+            const item = grouped.get(key) || { name: booking.sitterName, ratings: [] };
+            item.ratings.push(booking.rating);
+            grouped.set(key, item);
+        });
+        return [...grouped.values()].map(item => [item.name, item.ratings.length, (item.ratings.reduce((sum, rating) => sum + rating, 0) / item.ratings.length).toFixed(2)]);
+    }
+
+    function reportCompletedRows() {
+        const start = $('#reportStart')?.value || '';
+        const end = $('#reportEnd')?.value || '';
+        return databaseBookings.filter(booking => bstatus(booking) === 'Completed' && (!start || booking.date >= start) && (!end || booking.date <= end));
     }
 
     function refundRequests() {
@@ -1048,6 +1096,14 @@
                 ...rows.map(payment => [payment.bookingId, payment.pet, payment.owner, payment.method, payment.amount, payment.status, payment.date, payment.transactionCode])
             ]);
         });
+        $('#downloadRatings')?.addEventListener('click', () => downloadCsv('petcare-rating-sitter.csv', [
+            ['Pet Sitter', 'Jumlah Rating', 'Rata-rata Rating'],
+            ...reportRatingRows()
+        ]));
+        $('#downloadSchedules')?.addEventListener('click', () => downloadCsv('petcare-jadwal-selesai.csv', [
+            ['Tanggal', 'Pet Sitter', 'Hewan', 'Layanan', 'Status'],
+            ...reportCompletedRows().map(booking => [booking.date, booking.sitterName, booking.pet, booking.service, 'Completed'])
+        ]));
 
         loadAdminServices().catch(error => {
             console.error('Gagal memuat layanan:', error);
@@ -1064,6 +1120,22 @@
             if ($('#ownersRows')) $('#ownersRows').innerHTML = tableEmpty(4, 'Gagal memuat daftar Pet Owner. Periksa token dan role akun Admin.');
             if ($('#sittersGrid')) $('#sittersGrid').innerHTML = '<article class="admin-card"><p class="admin-muted">Gagal memuat daftar Pet Sitter. Periksa token dan role akun Admin.</p></article>';
         });
+
+        const adminPath = window.location.pathname.replace(/\/$/, '');
+        let liveRefreshInProgress = false;
+        if (['/admin/dashboard', '/admin/reports'].includes(adminPath)) {
+            window.setInterval(async () => {
+                if (document.visibilityState !== 'visible' || liveRefreshInProgress) return;
+                liveRefreshInProgress = true;
+                try {
+                    await Promise.all([loadDatabaseBookings(), loadAdminPayments()]);
+                } catch (error) {
+                    console.error('Gagal memperbarui rekap admin:', error);
+                } finally {
+                    liveRefreshInProgress = false;
+                }
+            }, 15000);
+        }
         
     });
 

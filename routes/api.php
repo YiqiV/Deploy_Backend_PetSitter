@@ -67,6 +67,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:pet_owner')->group(function () {
         Route::get('/sitters/available', [BookingController::class, 'availableSitters']);
         Route::get('/bookings/owner', [BookingController::class, 'ownerBookings']);
+        Route::post('/bookings/{id}/rating', [BookingController::class, 'rateSitter']);
         Route::post('/bookings', [BookingController::class, 'store']);
         Route::post('/bookings/{booking}/simulate-payment', [BookingController::class, 'simulatePayment']);
         Route::post('/refunds', [RefundController::class, 'store']);
