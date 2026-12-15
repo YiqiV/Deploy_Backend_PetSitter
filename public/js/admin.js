@@ -60,7 +60,9 @@
     }
 
     function bstatus(b) {
-        if (b.refundRequest && ['Refund In Progress', 'Refund Approved'].includes(b.refundRequest.status)) return 'Refund';
+        if (b.refundRequest?.status === 'Refund In Progress' || b.refundRequest?.status === 'Refund Approved') return 'Refund';
+        if (b.refundRequest?.status === 'Refund Rejected') return 'Refund Rejected';
+        if (b.refundRequest?.status === 'Refund Returned') return 'Cancelled';
         if (b.status === 'Cancelled') return 'Cancelled';
         if (b.status === 'Completed') return 'Completed';
         let start = new Date(`${b.date}T${b.time || '07:00'}:00`), end = new Date(`${b.endDate || b.date}T${b.endTime || b.time || '19:00'}:00`), now = new Date();
@@ -82,6 +84,8 @@
             const startTime = String(record.start_time || '').slice(0, 5);
             const endTime = String(record.end_time || '').slice(0, 5);
             const payment = record.payment || {};
+            const refund = payment.refund || null;
+            const refundStatus = refund ? ({ pending: 'Refund In Progress', approved: 'Refund Approved', rejected: 'Refund Rejected', refunded: 'Refund Returned', cancelled: 'Refund Cancelled' }[String(refund.status || '').toLowerCase()] || refund.status) : null;
             return {
                 id: String(record.id), date: startDate, endDate, time: startTime, endTime,
                 createdAt: record.created_at, pet: record.pet?.name || '—',
@@ -90,6 +94,7 @@
                 review: record.review || '', ratedAt: record.rated_at || '', completedAt: record.completed_at || '',
                 service: record.service, status: record.status || 'Upcoming',
                 paymentStatus: payment.status || 'Menunggu Pembayaran',
+                refundRequest: refund ? { id: refund.id, status: refundStatus } : null,
                 paymentMethod: payment.method || '', amount: Number(record.total_price || payment.amount || 0),
                 _database: true
             };
@@ -234,6 +239,10 @@
 
     function badge(s) {
         return `<span class="admin-status ${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${esc(s)}</span>`;
+    }
+
+    function refundStatusLabel(status) {
+        return ({ pending: 'Menunggu Admin', approved: 'Disetujui', rejected: 'Ditolak', refunded: 'Dikembalikan', cancelled: 'Dibatalkan' })[String(status || '').toLowerCase()] || 'Tidak ada refund';
     }
     
     function tableEmpty(cols, msg) {
@@ -543,6 +552,7 @@
             method: payment.method || 'QRIS',
             amount: payment.amount,
             status: payment.status || 'pending',
+            refundStatus: payment.refund_status || '',
             date: payment.paid_at || payment.created_at,
             owner: payment.owner_name || '—',
             transactionCode: payment.transaction_code || '—',
@@ -555,6 +565,7 @@
             method: booking.paymentMethod || '—',
             amount: booking.amount || 0,
             status: booking.paymentStatus || 'Menunggu Pembayaran',
+            refundStatus: booking.refundRequest?.status || '',
             date: booking.paidAt || booking.createdAt || booking.date,
             owner: booking.userEmail || booking.userId || 'Demo lokal',
             transactionCode: booking.id,
@@ -630,7 +641,7 @@
         const transactionRows = $('#reportPaymentRows');
         if (transactionRows) {
             transactionRows.innerHTML = rows.length
-                ? rows.map(payment => `<tr><td>${esc(payment.bookingId || '—')}</td><td>${esc(payment.pet || '—')}</td><td>${esc(payment.owner || '—')}</td><td>${esc(payment.method || '—')}</td><td>${money(payment.amount)}</td><td>${badge(payment.status || '—')}</td><td>${esc(payment.date ? new Date(payment.date).toLocaleDateString('id-ID') : '—')}</td></tr>`).join('')
+                ? rows.map(payment => `<tr><td>${esc(payment.bookingId || '—')}</td><td>${esc(payment.pet || '—')}</td><td>${esc(payment.owner || '—')}</td><td>${esc(payment.method || '—')}</td><td>${money(payment.amount)}</td><td>${badge(payment.status || '—')}</td><td>${badge(refundStatusLabel(payment.refundStatus))}</td><td>${esc(payment.date ? new Date(payment.date).toLocaleDateString('id-ID') : '—')}</td></tr>`).join('')
                 : tableEmpty(7, 'Belum ada transaksi pada rentang tanggal ini.');
         }
     }
@@ -1100,8 +1111,8 @@
         $('#downloadTransactions')?.addEventListener('click', () => {
             const rows = reportRows();
             downloadCsv('petcare-transaksi.csv', [
-                ['Booking ID', 'Hewan', 'Pemilik', 'Metode', 'Nominal', 'Status', 'Tanggal', 'Kode Transaksi'],
-                ...rows.map(payment => [payment.bookingId, payment.pet, payment.owner, payment.method, payment.amount, payment.status, payment.date, payment.transactionCode])
+                ['Booking ID', 'Hewan', 'Pemilik', 'Metode', 'Nominal', 'Status Pembayaran', 'Status Refund', 'Tanggal', 'Kode Transaksi'],
+                ...rows.map(payment => [payment.bookingId, payment.pet, payment.owner, payment.method, payment.amount, payment.status, refundStatusLabel(payment.refundStatus), payment.date, payment.transactionCode])
             ]);
         });
         $('#downloadRatings')?.addEventListener('click', () => downloadCsv('petcare-rating-sitter.csv', [

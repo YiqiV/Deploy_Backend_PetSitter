@@ -21,7 +21,7 @@ class BookingController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => Booking::with(['owner', 'sitter', 'pet', 'payment'])->latest()->get(),
+            'data' => Booking::with(['owner', 'sitter', 'pet', 'payment.refund'])->latest()->get(),
         ]);
     }
 
