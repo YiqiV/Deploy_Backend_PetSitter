@@ -12,6 +12,8 @@ class ProfileController extends Controller
         return [
             'name' => $user->name,
             'email' => $user->email,
+            'phone' => $user->phone,
+            'address' => $user->address,
             'photo_url' => $user->photo ? '/storage/' . $user->photo : null,
             'pets_count' => $user->pets()->count(),
             'bookings_count' => $user->bookings()->count(),
@@ -31,6 +33,8 @@ class ProfileController extends Controller
         $data = $request->validate([
             'name'  => 'sometimes|required|string|max:70',
             'email' => 'sometimes|required|email|max:120|unique:users,email,' . $user->id,
+            'phone' => 'sometimes|nullable|string|max:30',
+            'address' => 'sometimes|nullable|string|max:1000',
             'photo' => 'sometimes|image|max:5120',
         ]);
 

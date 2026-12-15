@@ -90,6 +90,7 @@
                 id: String(record.id), date: startDate, endDate, time: startTime, endTime,
                 createdAt: record.created_at, pet: record.pet?.name || '—',
                 sitterName: record.sitter?.name || '—', userId: record.owner?.email || record.owner_id,
+                ownerName: record.owner?.name || '—', ownerPhone: record.owner?.phone || '', ownerAddress: record.owner?.address || '',
                 sitterId: String(record.sitter_id || ''), rating: record.rating == null ? null : Number(record.rating),
                 review: record.review || '', ratedAt: record.rated_at || '', completedAt: record.completed_at || '',
                 service: record.service, status: record.status || 'Upcoming',
@@ -111,18 +112,20 @@
         const rows = $('#ownersRows');
         if (!rows) return;
         const search = ($('#ownerSearch')?.value || '').trim().toLowerCase();
-        const filtered = databaseOwners.filter(user => `${user.name} ${user.email}`.toLowerCase().includes(search));
+        const filtered = databaseOwners.filter(user => `${user.name} ${user.email} ${user.phone || ''} ${user.address || ''}`.toLowerCase().includes(search));
         rows.innerHTML = filtered.length
             ? filtered.map(user => {
                 const isActive = user.is_active !== false && String(user.is_active) !== '0';
                 return `<tr>
                     <td>${esc(user.name)}</td>
                     <td>${esc(user.email)}</td>
+                    <td>${esc(user.phone || 'Belum diatur')}</td>
+                    <td>${esc(user.address || 'Belum diatur')}</td>
                     <td>${badge(isActive ? 'Active' : 'Inactive')}</td>
                     <td><button type="button" class="admin-button ${isActive ? 'light' : ''}" data-toggle-owner="${esc(user.id)}" data-next-active="${isActive ? '0' : '1'}">${isActive ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
                 </tr>`;
             }).join('')
-            : tableEmpty(4, search ? 'Tidak ada Pet Owner yang cocok.' : message);
+            : tableEmpty(6, search ? 'Tidak ada Pet Owner yang cocok.' : message);
     }
 
     function protect() {
@@ -289,14 +292,14 @@
         const filtered = bookings().filter(booking => {
             const status = bstatus(booking);
             const matchesStatus = selectedStatus === 'All' || status === selectedStatus;
-            const searchable = [booking.id, booking.pet, booking.service, booking.sitterName]
+            const searchable = [booking.id, booking.pet, booking.service, booking.sitterName, booking.ownerName, booking.ownerPhone, booking.ownerAddress]
                 .map(value => String(value || '').toLowerCase())
                 .join(' ');
             return matchesStatus && searchable.includes(search);
         });
 
         if (!filtered.length) {
-            rows.innerHTML = tableEmpty(7, 'Belum ada booking yang cocok.');
+            rows.innerHTML = tableEmpty(8, 'Belum ada booking yang cocok.');
             return;
         }
 
@@ -310,6 +313,7 @@
                 <td>${esc(booking.pet || '—')}</td>
                 <td>${esc(booking.service || '—')}</td>
                 <td>${esc(booking.sitterName || '—')}</td>
+                <td><strong>${esc(booking.ownerName || '—')}</strong><div class="admin-muted">${esc(booking.ownerPhone || 'Nomor belum diatur')}</div><div class="admin-muted">${esc(booking.ownerAddress || 'Alamat belum diatur')}</div></td>
                 <td>${esc(date)}${time ? `<div class="admin-muted">${esc(time)}</div>` : ''}</td>
                 <td>${badge(bstatus(booking))}</td>
                 <td>${money(booking.amount || 0)}</td>
@@ -773,7 +777,7 @@
         $('#bookingFilter')?.addEventListener('change', renderBookingRows);
         loadDatabaseBookings().catch(error => {
             console.error('Gagal memuat booking dari database:', error);
-            if ($('#bookingsRows')) $('#bookingsRows').innerHTML = tableEmpty(7, esc(error.message));
+            if ($('#bookingsRows')) $('#bookingsRows').innerHTML = tableEmpty(8, esc(error.message));
         });
 
         $('#capacityForm')?.addEventListener('submit', async event => {
@@ -1156,7 +1160,7 @@
 
         loadAdminAccounts().catch(error => {
             console.error('Gagal memuat akun Admin:', error);
-            if ($('#ownersRows')) $('#ownersRows').innerHTML = tableEmpty(4, 'Gagal memuat daftar Pet Owner. Periksa token dan role akun Admin.');
+            if ($('#ownersRows')) $('#ownersRows').innerHTML = tableEmpty(6, 'Gagal memuat daftar Pet Owner. Periksa token dan role akun Admin.');
             if ($('#sittersGrid')) $('#sittersGrid').innerHTML = '<article class="admin-card"><p class="admin-muted">Gagal memuat daftar Pet Sitter. Periksa token dan role akun Admin.</p></article>';
         });
 

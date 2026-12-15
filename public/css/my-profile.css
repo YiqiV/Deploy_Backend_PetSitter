@@ -2,3 +2,4 @@
 
 .profile-avatar{position:relative;border:0;padding:0;overflow:hidden;cursor:pointer;color:inherit}.profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}.profile-avatar:focus-visible{outline:3px solid #286bd3;outline-offset:3px}.profile-photo-hint{font-size:11px;color:#8490a2;margin:7px 0 0}.profile-avatar img[hidden],#profileAvatarFallback[hidden]{display:none}
 .profile-avatar{border-radius:50%;width:84px;height:84px}.profile-avatar img{border-radius:50%}.profile-shell{width:min(100% - 28px,720px)}@media(min-width:900px){.profile-shell{width:min(100% - 48px,900px)}}
+.profile-contact{display:grid;gap:5px;margin:10px auto 0;max-width:440px;text-align:left}.profile-contact p{margin:0;padding:9px 12px;border-radius:11px;background:#f4f8fe;color:#718096;font-size:12px;overflow-wrap:anywhere}.profile-contact span{color:#26364e}

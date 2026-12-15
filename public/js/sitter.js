@@ -65,7 +65,7 @@ async function loadSitterData() {
                 time: b.start_time + ' - ' + b.end_time,
                 status,
                 owner: b.owner ? b.owner.name : '-',
-                phone: b.owner ? b.owner.phone : '-',
+                phone: b.owner?.phone || 'Nomor belum diatur',
                 location: b.owner?.address || (String(b.service).includes('Pet Care House') ? 'Pet Care House' : 'Alamat belum diatur'),
                 needs: b.pet?.health || 'Tidak ada kebutuhan khusus yang dicatat.',
                 paymentStatus: b.payment?.status || 'Menunggu Pembayaran',

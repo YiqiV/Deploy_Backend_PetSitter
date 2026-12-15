@@ -18,12 +18,13 @@ class AdminUserController extends Controller
         $owners = User::query()
             ->whereIn('role', ['pet_owner', 'owner'])
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'role', 'is_active', 'created_at'])
+            ->get(['id', 'name', 'email', 'phone', 'address', 'role', 'is_active', 'created_at'])
             ->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
+                'address' => $user->address,
                 'role' => 'pet_owner',
                 'is_active' => (bool) $user->is_active,
                 'created_at' => $user->created_at,

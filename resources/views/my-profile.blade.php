@@ -14,6 +14,7 @@
     <input id="profilePhotoInput" type="file" accept="image/*" hidden>
     <p class="profile-photo-hint">Tap the photo to change it</p>
     <h2 id="profileName">Loading...</h2><p class="sub" id="profileEmail"></p>
+    <div class="profile-contact"><p>☎ <span id="profilePhone">Phone not set</span></p><p>⌖ <span id="profileAddress">Address not set</span></p></div>
     <button class="btn secondary" id="editProfile">✎　Edit Profile</button>
     <div class="profile-stats"><div><strong id="petCount">0</strong><span>My Pets</span></div><div><strong id="bookingCount">0</strong><span>Bookings</span></div><div><strong id="activeChatCount">0</strong><span>Active chats</span></div></div>
   </section>
@@ -87,6 +88,8 @@
   function renderUser() {
     $('profileName').textContent = user.name || 'PetCare User';
     $('profileEmail').textContent = user.email || '';
+    $('profilePhone').textContent = user.phone || 'Phone not set';
+    $('profileAddress').textContent = user.address || 'Address not set';
     const photoUrl = user.photo_url || (user.photo ? `{{ url('/storage') }}/${String(user.photo).split('/').filter(Boolean).join('/')}` : '');
     if (photoUrl) {
       avatarImg.src = photoUrl;
@@ -161,7 +164,11 @@
       <label for="editName">Full name</label>
       <input id="editName" value="${esc(user.name)}" required maxlength="70">
       <label for="editEmail">Email address</label>
-      <input id="editEmail" type="email" value="${esc(user.email)}" required maxlength="120">`,
+      <input id="editEmail" type="email" value="${esc(user.email)}" required maxlength="120">
+      <label for="editPhone">Phone number</label>
+      <input id="editPhone" type="tel" value="${esc(user.phone || '')}" maxlength="30" placeholder="e.g. 081234567890">
+      <label for="editAddress">Address</label>
+      <input id="editAddress" value="${esc(user.address || '')}" maxlength="1000" placeholder="Enter your full address">`,
       `<button class="btn secondary" value="cancel">Cancel</button>
        <button class="btn" id="saveProfile" type="button">Save changes</button>`);
 
@@ -173,7 +180,7 @@
         user = await api('/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email })
+          body: JSON.stringify({ name, email, phone: $('editPhone').value.trim(), address: $('editAddress').value.trim() })
         });
         renderUser();
         dialog.close();
